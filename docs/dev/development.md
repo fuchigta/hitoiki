@@ -161,6 +161,17 @@ cargo mutants --no-config -p hitoiki-core --test-tool nextest --file crates/hito
 
 CI のゲートは、差分に掛かるミュータントの生き残りが上限（`mutation.yml` の `MAX_MISSED`）を超えたら落ちます。落ちたら `mutants-out-*` の成果物の `missed.txt` を見て、テストを足します。テストでは殺せない変化（等価なミュータント）なら、PR にその理由を書きます。`#[mutants::skip]` による除外は関数単位で検出力を失うので使いません。差分に掛かるミュータントが 0 件（Rust 以外やテストだけの変更など）のときは、何も試さずに成功します。
 
+## ADR の構造チェック（regomark）
+
+[regomark](https://github.com/babarot/regomark) で `docs/adr/` の ADR の構造（ファイル名 `NNNN-title.md`、`## Status` / `## Context` / `## Decision` / `## Consequences` の 4 節がこの順で 1 回ずつあること、Status の値、Superseded の後継 ADR へのリンクとその向き、リンク切れ）を検査します。設定は `.regomark.yaml`、ルールとテストは `.regomark/policy/`、CI は `.github/workflows/regomark.yml` で、ADR・ポリシー・道具の版を変えたときだけ動きます。regomark と OPA の版は `mise.toml` で固定しています。
+
+```sh
+mise install                    # regomark と opa（mise.toml の版）
+regomark check                  # ADR を検査する（違反があれば終了コード 1）
+opa test .regomark/policy       # ポリシーのテスト
+regomark dump                   # ポリシーが受け取る入力（テストを書くときに使う）
+```
+
 ## ドキュメント
 
 利用者向けは [`docs/user/`](../user/)、開発者向けは `docs/dev/` に置きます。挙動を変えたら、対応する文書を同じコミットで更新します。ソースと文書の対応は spotter の `doc-sync` が検査します（対応表は `.spotter.yml`）。

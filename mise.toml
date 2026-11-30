@@ -1,0 +1,8 @@
+# mise（https://mise.jdx.dev）で版を固定する道具。いまは ADR の構造チェック（regomark）だけ。
+# 版を上げたら `mise lock` で mise.lock（各プラットフォームの URL と sha256）を更新する。
+# CI（.github/workflows/regomark.yml）は mise.lock どおりに入れる（--locked）。
+[tools]
+# regomark は mise の短縮名の登録に無いので aqua バックエンドで指定する。
+"aqua:babarot/regomark" = "0.5.0"
+# ポリシーのテスト（opa test / opa check）に使う。
+opa = "1.23.0"
