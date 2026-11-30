@@ -1,0 +1,6 @@
+# regomark（https://github.com/babarot/regomark）の設定。ADR の構造を Rego のポリシーで検査する。
+# ルールは .regomark/policy/adr.rego、テストは同じディレクトリの *_test.rego。
+# CI は .github/workflows/regomark.yml。LLM による意味判定（judge）は使わない。
+documents: docs/adr
+policy: .regomark/policy
+entrypoint: adr
