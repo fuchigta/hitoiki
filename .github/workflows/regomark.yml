@@ -1,0 +1,64 @@
+name: ADR
+
+# ADR（docs/adr/*.md）の構造チェック。regomark（https://github.com/babarot/regomark）で
+# Rego のポリシー（.regomark/policy/adr.rego）を評価する。設定は .regomark.yaml。
+# ルールは構造だけ（ファイル名、必須の 4 節の有無・重複・順序、Status の値、Superseded の
+# 後継リンクとその向き、リンク切れ）。LLM による意味判定（judge）は使わない。
+#
+# - 版: regomark 0.5.0（MIT）と OPA 1.23.0（Apache-2.0）。mise.toml で固定し、mise.lock に
+#   記録した sha256 で検証して入れる（mise-action は mise.lock があると --locked で入れる）。
+#   mise 本体も版と sha256 を固定する（https://github.com/jdx/mise/releases の
+#   mise-v<版>-linux-x64 を sha256sum した値。版を上げるときは両方を更新する）
+# - ポリシー自体の検査（opa fmt / opa check / opa test）も同じジョブで行う
+#
+# ADR・ポリシー・道具の版・このワークフローを変えたときだけ動かす（Kani の試行で、対象に
+# 触らない PR にも毎回時間を使う構成が採用見送りの理由の一つになった。
+# docs/adr/0002-do-not-adopt-kani.md）。ADR からほかの文書へのリンク切れは、リンク先の側の
+# 変更ではこのジョブが動かないが、spotter の doc-links（ci.yml）が docs/ 全体で拾う。
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/adr/**'
+      - '.regomark.yaml'
+      - '.regomark/**'
+      - 'mise.toml'
+      - 'mise.lock'
+      - '.github/workflows/regomark.yml'
+  pull_request:
+    paths:
+      - 'docs/adr/**'
+      - '.regomark.yaml'
+      - '.regomark/**'
+      - 'mise.toml'
+      - 'mise.lock'
+      - '.github/workflows/regomark.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  regomark:
+    name: regomark check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: jdx/mise-action@v5.4.0
+        with:
+          version: 2026.11.15
+          sha256: e73c31d180fce11e0852f354f112b1b0d7412f666d725fe3fbb39d1dfb147676
+
+      - name: Versions
+        run: |
+          regomark --version
+          opa version
+
+      - name: Policy (opa fmt / check / test)
+        run: |
+          opa fmt --list --fail .regomark/policy
+          opa check --strict .regomark/policy
+          opa test .regomark/policy
+
+      - name: Check
+        run: regomark check --format github
