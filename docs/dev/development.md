@@ -6,6 +6,7 @@
 
 - Rust（stable）。Windows 環境が基本です（収集器と通知は Windows 専用。非 Windows でもビルドとテストは通ります）。
 - Node.js 20 以上（常駐アプリのフロントエンド `ui/` 用）。
+- pnpm 12.25.1（`ui/` のパッケージマネージャ。版は `ui/package.json` の `packageManager` で固定しています。導入は [pnpm のインストール手順](https://pnpm.io/installation) を参照）。
 - [cargo-deny](https://github.com/EmbarkStudios/cargo-deny)（依存クレートのライセンス検査用）。
 - [spotter](https://github.com/fuchigta/spotter) v0.13.0 以上（コミット前と CI の検査用。後述）。
 
@@ -15,23 +16,27 @@
 
 ```powershell
 cd ui
-npm ci
-npm run build   # 型検査（tsc --noEmit）と vite build
-npm test        # vitest
+pnpm install --frozen-lockfile
+pnpm run build   # 型検査（tsc --noEmit）と vite build
+pnpm test        # vitest
 cd ..
 ```
 
 CLI だけなら UI のビルドは不要です（`cargo build -p hitoiki-cli`）。
 
+依存のビルドスクリプト（install / postinstall）は、`ui/pnpm-workspace.yaml` の `allowBuilds` に載せたものだけを扱います。一覧に無い依存にスクリプトがあると `pnpm install` が `ERR_PNPM_IGNORED_BUILDS` で失敗するので、依存を足してこのエラーが出たら、スクリプトの中身を確かめてから `true`（実行する）か `false`（実行しない）を理由と一緒に書き足します。
+
+`ui/package.json` の scripts に引数を渡すときは、`pnpm run <名前> <引数>` のように `--` を挟まずに書きます（pnpm は `--` もそのままスクリプトに渡すため、`ui/scripts/*.mjs` が知らない引数として扱います）。また `pnpm audit` は pnpm 自身の脆弱性検査なので、`audit` スクリプトは必ず `pnpm run audit` で呼びます。
+
 ## UI の確認（モックとスクリーンショット）
 
-Tauri（Rust 側）を起動せずに、UI だけをブラウザで表示・操作・撮影できます。Tauri の IPC を `ui/src/dev/` のモックに差し替える仕組みで、AI エージェントが画面を目で確認する用途も想定しています。画面の再設計の計画と、段階ごとの確かめ方は [ui-redesign.md](./ui-redesign.md) にあります。モックは `vite --mode mock` のときだけ読み込まれ、`npm run build` の成果物には含まれません。ローカルの開発サーバ（127.0.0.1）だけを使い、外部への通信はありません。
+Tauri（Rust 側）を起動せずに、UI だけをブラウザで表示・操作・撮影できます。Tauri の IPC を `ui/src/dev/` のモックに差し替える仕組みで、AI エージェントが画面を目で確認する用途も想定しています。画面の再設計の計画と、段階ごとの確かめ方は [ui-redesign.md](./ui-redesign.md) にあります。モックは `vite --mode mock` のときだけ読み込まれ、`pnpm run build` の成果物には含まれません。ローカルの開発サーバ（127.0.0.1）だけを使い、外部への通信はありません。
 
 ### 起動
 
 ```powershell
 cd ui
-npm run dev:mock    # http://localhost:5173/ をブラウザで開く
+pnpm run dev:mock   # http://localhost:5173/ をブラウザで開く
 ```
 
 URL のクエリで切り替えます。
@@ -48,16 +53,16 @@ URL のクエリで切り替えます。
 
 ### モックの追加
 
-新しい Tauri コマンドを `ui/src/api/index.ts` に足したら、`ui/src/dev/handlers.ts` のコマンド表 `H` にも同名のハンドラを足します。足し忘れると `npm test`（`ui/src/dev/mock.test.ts`）が落ちます。未実装のコマンドが呼ばれると、モックは `console.error("[mock] unhandled command: ...")` を出して reject します。フィクスチャは `ui/src/dev/state.ts` にあります。型は `api/types.ts` を使うので、`npm run typecheck` で形の食い違いが分かります。
+新しい Tauri コマンドを `ui/src/api/index.ts` に足したら、`ui/src/dev/handlers.ts` のコマンド表 `H` にも同名のハンドラを足します。足し忘れると `pnpm test`（`ui/src/dev/mock.test.ts`）が落ちます。未実装のコマンドが呼ばれると、モックは `console.error("[mock] unhandled command: ...")` を出して reject します。フィクスチャは `ui/src/dev/state.ts` にあります。型は `api/types.ts` を使うので、`pnpm run typecheck` で形の食い違いが分かります。
 
 ### スクリーンショットの巡回
 
 ```powershell
 cd ui
-npm run shots                                        # 全シナリオ × 全画面 × 全ウインドウ
-npm run shots -- --scenario default --screen today   # 絞り込み
-npm run shots -- --window popup --dark               # ダークテーマも撮る
-npm run shots -- --narrow                            # main を幅 800px で撮る（ファイル名に -narrow。860px 以下の崩れを見る）
+pnpm run shots                                       # 全シナリオ × 全画面 × 全ウインドウ
+pnpm run shots --scenario default --screen today     # 絞り込み
+pnpm run shots --window popup --dark                 # ダークテーマも撮る
+pnpm run shots --narrow                              # main を幅 800px で撮る（ファイル名に -narrow。860px 以下の崩れを見る）
 ```
 
 `ui/shots/<scenario>/<window>-<screen>.png`（popup と quick は `<window>.png`、ダークは末尾に `-dark`）に保存します（`ui/shots/` は git の管理外）。Vite をプログラムから起動し、Windows に入っている Edge（なければ Chrome）を Playwright で操作するので、ブラウザのダウンロードは要りません。ビューポートは main が 1280x800（本文が長い画面は高さを伸ばして全体を撮る）、popup が 360x320、quick が 520x380 です。各ページの console error・pageerror・`[mock] unhandled` を集め、1 件でもあれば最後に一覧を出して終了コード 1 になります。
@@ -71,7 +76,7 @@ npm run shots -- --narrow                            # main を幅 800px で撮�
 ### 前回との差分（`--diff`）
 
 ```powershell
-npm run shots -- --diff
+pnpm run shots --diff
 ```
 
 撮影の開始時に、前回の `ui/shots/` を `ui/shots-prev/` へ退避します（どちらも git の管理外）。`--diff` を付けると、今回撮った画像と aria を前回のものと比べ、変化したファイルを一覧にします。画像は `pixelmatch` で比べ、変わった画素数と割合を出し、差分画像を `ui/shots/diff/<scenario>/<名前>.png` に保存します。aria は行単位のテキスト差分（`-` が前回、`+` が今回）を表示します。画像の大きさが変わったときは、その旨だけを出します。比べるのは今回撮ったファイルだけです（絞り込んだ撮影で、撮っていない画面は比べません）。基準画像はリポジトリに入れません。変更の前に一度撮り、変更の後に `--diff` 付きで撮る、という使い方を想定しています。
@@ -79,21 +84,21 @@ npm run shots -- --diff
 ### 操作シナリオ（flows）
 
 ```powershell
-npm run flows                  # ui/scripts/flows/*.mjs を全部実行
-npm run flows -- --flow tasks  # 1 本だけ実行
+pnpm run flows                # ui/scripts/flows/*.mjs を全部実行
+pnpm run flows --flow tasks   # 1 本だけ実行
 ```
 
 主要な操作の流れ（実績・タスク・今日・記録・目標・設定）を、モックの UI で実際に操作して確かめます。1 本ごとに新しいブラウザコンテキスト（モックの状態は初期化済み）で実行し、時刻は撮影と同じく固定します。成功なら `OK`、失敗なら `NG` と理由を出し、`ui/shots/flows/<名前>.png` に失敗時の画面を保存して終了コード 1 になります。console error・pageerror・`[mock] unhandled` も失敗です。
 
-シナリオは画面ごとに 1 ファイルで、`{ name, scenario, screen, run({ page }) }` を default export します。要素は `getByRole` と accessible name で選び（スタイルのクラス名に頼らない）、結果は `window.__mock.state`（`scripts/lib/flow.mjs` の `mockState`）か画面で確かめます。画面の構成を変えて壊れたら、該当の 1 ファイルだけを直します。Vite の起動やブラウザの起動などの共通部分は `ui/scripts/lib/harness.mjs` にあり、`npm run shots` と共有しています。
+シナリオは画面ごとに 1 ファイルで、`{ name, scenario, screen, run({ page }) }` を default export します。要素は `getByRole` と accessible name で選び（スタイルのクラス名に頼らない）、結果は `window.__mock.state`（`scripts/lib/flow.mjs` の `mockState`）か画面で確かめます。画面の構成を変えて壊れたら、該当の 1 ファイルだけを直します。Vite の起動やブラウザの起動などの共通部分は `ui/scripts/lib/harness.mjs` にあり、`pnpm run shots` と共有しています。
 
 ### UI の細かい不統一の検査（audit）
 
 ```powershell
 cd ui
-npm run audit                                      # 全シナリオ × 全画面 × 幅 1280・800
-npm run audit -- --scenario default --screen report
-npm run audit -- --only shift                      # 位置ずれだけ（--only style で値の集計だけ）
+pnpm run audit                                     # 全シナリオ × 全画面 × 幅 1280・800
+pnpm run audit --scenario default --screen report
+pnpm run audit --only shift                        # 位置ずれだけ（--only style で値の集計だけ）
 ```
 
 モックの画面を巡回して、操作で表示がずれる・部品の寸法がそろっていない、といった細かい不統一を機械的に拾います（`ui/scripts/audit.mjs`、ページ内の測定は `ui/scripts/lib/audit-page.mjs`）。報告は `ui/shots/audit/report.md`（人が読む）と `report.json` に出ます。許可リストで除外した分を除いて 1 件でもあれば終了コード 1 です。全部で 10 分弱かかるので、画面を絞ると速く回せます。
@@ -110,7 +115,7 @@ npm run audit -- --only shift                      # 位置ずれだけ（--only
 
 ### AI エージェントが画面を確認する手順
 
-1. UI を変えたら `npm run shots -- --scenario <シナリオ> --screen <画面>` で該当の画面だけを撮る。
+1. UI を変えたら `pnpm run shots --scenario <シナリオ> --screen <画面>` で該当の画面だけを撮る。
 2. 終了コードとエラー一覧を確認する（エラーが出たら、まずモックか UI のどちらの不具合かを切り分ける）。
 3. 撮れた PNG を画像として読み、データが表示されているか、空画面やエラー表示になっていないか、レイアウトが崩れていないかを目で確認する。
 4. 空の状態は `empty`、詰まった状態（長い名前・件数が多い）は `busy` でも確認する。
@@ -134,7 +139,7 @@ cargo fmt --all
 cargo deny check
 ```
 
-CI（`.github/workflows/ci.yml`）では、fmt・clippy・test（Windows）、`cargo deny check licenses`、spotter の検査を実行します。UI は `npm ci` / `npm run build` / `npm test` を通します。
+CI（`.github/workflows/ci.yml`）では、fmt・clippy・test（Windows）、`cargo deny check licenses`、spotter の検査を実行します。UI は pnpm（`pnpm/action-setup` で `ui/package.json` の `packageManager` と同じ版を入れる）で `pnpm install --frozen-lockfile` / `pnpm run build` / `pnpm test` を通します。
 
 依存クレートは MIT / Apache-2.0 / BSD などの permissive ライセンスのみです。新規クレートには `publish = false` を付けます。依存は `[workspace.dependencies]` に追加して `xxx.workspace = true` で参照します。
 

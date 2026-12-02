@@ -1,8 +1,8 @@
 name: jscpd
 
 # コピー＆ペーストによる重複が増えていないかを確かめる。jscpd は ui/package.json の依存に
-# 入れず、npx の版指定で固定する。設定は .jscpd.json にあり、JSON にはコメントを
-# 書けないので設定の根拠はここに残す。
+# 入れず、pnpm dlx の版指定で固定する（pnpm の版は ui/package.json の packageManager と
+# 揃える）。設定は .jscpd.json にあり、JSON にはコメントを書けないので設定の根拠はここに残す。
 #
 # - 版: jscpd 5.4.3（Rust エンジン）。crates/*/src/ の Rust、ui/src/ の TSX・TS・CSS の
 #   ほか、SQL（マイグレーション）・TOML・JSON・YAML・HTML・NSIS・PowerShell と
@@ -24,7 +24,7 @@ name: jscpd
 # - ignore（除外しないと 448 ファイル・172 クローン・行 6.51%・トークン 5.60%）:
 #   - .agents/・.claude/: 同梱した spotter のスキル。同じ文書が両方にあり、それだけで
 #     128 件の箇所がクローンになる（Markdown・YAML・テキスト）
-#   - ui/package-lock.json: npm の生成物のため外す。測定に入り（1,885 行）、重複率を薄める
+#   - ui/pnpm-lock.yaml: pnpm の生成物のため外す。測定に入り（1,119 行）、重複率を薄める
 #   - Cargo.lock: cargo の生成物のため外す（jscpd は今は拾わないが明示的に外す）
 #   - README.md・CHANGELOG.md・AGENTS.md・GLOSSARY.md・docs/: 文書。Markdown 内の
 #     コードブロックも数えられるため外す（今はクローンを含まない）
@@ -48,5 +48,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.25.1
+
       - name: jscpd
-        run: npx --yes jscpd@5.4.3 --no-tips --no-colors .
+        run: pnpm dlx jscpd@5.4.3 --no-tips --no-colors .

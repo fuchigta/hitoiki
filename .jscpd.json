@@ -4,7 +4,7 @@
     ".agents/**",
     ".claude/**",
     "Cargo.lock",
-    "ui/package-lock.json",
+    "ui/pnpm-lock.yaml",
     "README.md",
     "CHANGELOG.md",
     "AGENTS.md",

@@ -1,7 +1,7 @@
 // モック IPC の UI で、主要な操作の流れを Playwright で実行して確かめる（L3）。使い方は docs/dev/development.md。
 //
-//   npm run flows                  scripts/flows/*.mjs を全部実行
-//   npm run flows -- --flow tasks  1 本だけ実行（--flow は繰り返し可）
+//   pnpm run flows                 scripts/flows/*.mjs を全部実行
+//   pnpm run flows --flow tasks    1 本だけ実行（--flow は繰り返し可）
 //
 // 1 本ごとに新しいブラウザコンテキスト（= モックの状態が初期化された状態）で実行する。
 // 失敗すると ui/shots/flows/<名前>.png に画面を保存し、最後に exit code 1。
