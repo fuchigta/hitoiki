@@ -6,12 +6,12 @@ fn main() {
     let dist = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/dist");
     let index = dist.join("index.html");
     if !index.exists() {
-        println!("cargo:warning=ui/dist がありません。UI を含めるには先に `cd ui && npm ci && npm run build` を実行してください。");
+        println!("cargo:warning=ui/dist がありません。UI を含めるには先に `cd ui && pnpm install --frozen-lockfile && pnpm run build` を実行してください。");
         std::fs::create_dir_all(&dist).expect("ui/dist を作成できません");
         std::fs::write(
             &index,
             "<!doctype html><meta charset=\"utf-8\"><title>Hitoiki</title>\
-             <p>UI がビルドされていません。<code>cd ui &amp;&amp; npm ci &amp;&amp; npm run build</code> を実行してから再ビルドしてください。</p>",
+             <p>UI がビルドされていません。<code>cd ui &amp;&amp; pnpm install --frozen-lockfile &amp;&amp; pnpm run build</code> を実行してから再ビルドしてください。</p>",
         )
         .expect("プレースホルダを書けません");
     }
