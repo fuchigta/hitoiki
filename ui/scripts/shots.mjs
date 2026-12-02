@@ -1,10 +1,10 @@
 // モック IPC（vite --mode mock）で UI を巡回し、スクリーンショットを撮る。
 // AI エージェントが Tauri なしで画面を確認するための道具。使い方は docs/dev/development.md。
 //
-//   npm run shots                                  全シナリオ × 全画面 × 全ウインドウ
-//   npm run shots -- --scenario default --screen today
-//   npm run shots -- --window popup --dark         ダークテーマも撮る
-//   npm run shots -- --diff                        前回の撮影（ui/shots-prev/）との差分を出す
+//   pnpm run shots                                 全シナリオ × 全画面 × 全ウインドウ
+//   pnpm run shots --scenario default --screen today
+//   pnpm run shots --window popup --dark           ダークテーマも撮る
+//   pnpm run shots --diff                          前回の撮影（ui/shots-prev/）との差分を出す
 //
 // 出力: ui/shots/<scenario>/<window>-<screen>.png と、同名の .aria.yml（ariaSnapshot）。
 //       popup / quick は <window>.png。ダークは末尾に -dark（aria はライトのときだけ）。
@@ -168,7 +168,7 @@ function parseArgs(argv) {
 }
 
 function usage() {
-  console.log(`使い方: npm run shots -- [--scenario default|empty|busy] [--window main|popup|quick] [--screen <画面ID>] [--dark] [--narrow] [--diff] [--out <dir>]
+  console.log(`使い方: pnpm run shots [--scenario default|empty|busy] [--window main|popup|quick] [--screen <画面ID>] [--dark] [--narrow] [--diff] [--out <dir>]
   --scenario  撮るシナリオ（省略で全部）
   --window    撮るウインドウ種別（省略で全部）。popup / quick は画面の指定が無効
   --screen    main の画面 ID（${readScreens().join(" / ")}）。省略で全部

@@ -63,7 +63,7 @@ git cliff --unreleased --tag vx.y.z
 
 ```powershell
 # 1. UI をビルドする
-cd ui; npm ci; npm run build; cd ..
+cd ui; pnpm install --frozen-lockfile; pnpm run build; cd ..
 
 # 2. CLI をビルドし、サイドカーとして配置する（Tauri はターゲットトリプル付きの名前を要求する）
 cargo build --release -p hitoiki-cli

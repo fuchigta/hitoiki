@@ -1,8 +1,8 @@
 // UI の細かい不統一を機械的に検出する（モック IPC の画面を Playwright で巡回）。使い方は docs/dev/development.md。
 //
-//   npm run audit                              全シナリオ × 全画面 × 通常幅・狭い幅
-//   npm run audit -- --scenario default --screen report
-//   npm run audit -- --only shift              位置ずれの検査だけ（style で値の集計だけ）
+//   pnpm run audit                             全シナリオ × 全画面 × 通常幅・狭い幅
+//   pnpm run audit --scenario default --screen report
+//   pnpm run audit --only shift                位置ずれの検査だけ（style で値の集計だけ）
 //
 // 検査:
 //   shift  切り替え系の部品（タブ・chip・ラジオ・チェックボックス・select の各 option）を順に操作し、
@@ -337,7 +337,7 @@ async function pool(items, n, fn) {
 async function main() {
   const opt = parseArgs(process.argv.slice(2));
   if (opt.help) {
-    console.log("使い方: npm run audit -- [--scenario default|empty|busy] [--screen <画面ID>] [--only shift|style] [--out <dir>]");
+    console.log("使い方: pnpm run audit [--scenario default|empty|busy] [--screen <画面ID>] [--only shift|style] [--out <dir>]");
     return 0;
   }
   const scenarios = opt.scenario ? [opt.scenario] : SCENARIOS;

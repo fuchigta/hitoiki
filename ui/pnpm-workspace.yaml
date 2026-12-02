@@ -1,0 +1,14 @@
+# pnpm の設定（ui/ は単独のパッケージで、ワークスペースのメンバーは持たない）。
+#
+# allowBuilds: 依存のビルドスクリプト（install / postinstall）を実行してよいかの一覧。
+# pnpm 12 は一覧に無い依存のスクリプトがあると install を失敗させる（ERR_PNPM_IGNORED_BUILDS）。
+# 承認はセキュリティ判断なので、必要なものだけを true にする。
+#
+# - esbuild: false（実行しない）。postinstall（install.js）は、Windows 以外で CLI の
+#   bin/esbuild（JS のラッパー）をプラットフォーム別パッケージのネイティブバイナリに置き換える
+#   最適化と、その版の確認だけを行う。Windows では置き換えは行われず、Vite は esbuild を
+#   JS API から呼ぶため、実行しなくてもビルド・テストの結果は変わらない（2026-12-02 に
+#   空のストアで確認。ui/dist は実行した場合・npm でビルドした場合とバイト単位で同一）。
+# - fsevents（macOS 専用）は Windows・Linux では入らないため載せていない。
+allowBuilds:
+  esbuild: false
