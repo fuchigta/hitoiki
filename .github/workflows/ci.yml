@@ -42,6 +42,12 @@ jobs:
           pnpm run build
           pnpm test
 
+      # release.yml はインストーラーのビルドで ui/node_modules/.bin/tauri を直接呼ぶ。
+      # release はタグの push でしか走らないので、同じ経路で解決できることをここで確かめる。
+      - name: Check tauri CLI path (release.yml と同じ経路)
+        working-directory: crates/hitoiki-app
+        run: ../../ui/node_modules/.bin/tauri --version
+
       - name: Check formatting
         run: cargo fmt --all -- --check
 
