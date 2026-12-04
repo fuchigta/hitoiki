@@ -79,7 +79,7 @@ jobs:
       count: ${{ steps.list.outputs.count }}
       shards: ${{ steps.list.outputs.shards }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -107,7 +107,7 @@ jobs:
           echo "count=${count}" >> "$GITHUB_OUTPUT"
           echo "shards=${shards}" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: mutants-diff
           path: |
@@ -124,7 +124,7 @@ jobs:
       matrix:
         shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -135,7 +135,7 @@ jobs:
       - name: Install cargo-mutants and cargo-nextest
         run: .github/scripts/install-mutants-tools.sh
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: mutants-diff
 
@@ -152,7 +152,7 @@ jobs:
             *) echo "cargo-mutants が終了コード ${code} で失敗した"; exit "$code" ;;
           esac
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: mutants-out-${{ matrix.shard }}
@@ -164,9 +164,9 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         if: needs.plan.outputs.count != '0'
         with:
           pattern: mutants-out-*
