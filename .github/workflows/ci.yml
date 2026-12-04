@@ -15,7 +15,7 @@ jobs:
     name: fmt / clippy / test (windows)
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -24,11 +24,11 @@ jobs:
       - uses: Swatinem/rust-cache@v2
 
       # pnpm の版は ui/package.json の packageManager と揃える（setup-node の cache: pnpm より前に置く）。
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           version: 12.25.1
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 20
           cache: pnpm
@@ -65,7 +65,7 @@ jobs:
     name: license check (cargo-deny)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: EmbarkStudios/cargo-deny-action@v2
         with:
@@ -82,7 +82,7 @@ jobs:
       SPOTTER_VERSION: v0.13.0
       SPOTTER_SHA256: 3c42ed85b9701f4b1d377ce8b790708159056b00828f63fe6ad816170ea7327b
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # 比較範囲（base / before の SHA）をたどるために全履歴が必要。
           fetch-depth: 0
