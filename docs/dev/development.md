@@ -5,7 +5,7 @@
 ## 前提
 
 - Rust（stable）。Windows 環境が基本です（収集器と通知は Windows 専用。非 Windows でもビルドとテストは通ります）。
-- Node.js 20 以上（常駐アプリのフロントエンド `ui/` 用）。
+- Node.js 22.12 以上の 22 系、24 系、または 26 以上（常駐アプリのフロントエンド `ui/` 用。テストに使う vitest 5 の `engines` に合わせた要件です。CI は 24 を使います）。
 - pnpm 12.25.1（`ui/` のパッケージマネージャ。版は `ui/package.json` の `packageManager` で固定しています。導入は [pnpm のインストール手順](https://pnpm.io/installation) を参照）。
 - [cargo-deny](https://github.com/EmbarkStudios/cargo-deny)（依存クレートのライセンス検査用）。
 - [spotter](https://github.com/fuchigta/spotter) v0.13.0 以上（コミット前と CI の検査用。後述）。
