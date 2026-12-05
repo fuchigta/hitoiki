@@ -38,6 +38,8 @@
 - フォーマット: `cargo fmt --all`
 - 依存の検査: `cargo deny check`
 - コミット前・CI の検査: `spotter check`（v0.13.0 以上。設置と使い方は `docs/dev/development.md`）
+- UI を変更したら `ui/` で `pnpm exec vitest run --since-last-run` を実行し、変更の影響範囲だけをテストする（vitest 5.1 の実験的機能。`vitest run --changed <ref>` は Git ref に対して同じことをする）。
+- 終える前に `ui/` で `pnpm test` を実行し、全件を通す。
 
 ## ドキュメント
 
