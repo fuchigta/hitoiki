@@ -11,9 +11,14 @@ name: audit
 #   対応外のものがあれば終了コード 1 で落ちる。node_modules 内の package.json ではなく
 #   lockfile を読む。判定はこのジョブの Node 24 と ubuntu-latest（linux-x64・glibc）に対する
 #   もので、ci.yml・release.yml の windows-latest 環境は見ない
-# - 実測: （記入予定）
-# - 検出の確認: （記入予定）
-# - `pnpm audit deprecations` はゲートにしない: （記入予定）
+# - 実測（2026-12-18、pnpm 12.25.1・Node 24.22.1・空のストアで計測）: 非互換 0 件
+#   （No incompatible packages found、終了コード 0）。素の `pnpm install --frozen-lockfile` は
+#   ERR_PNPM_IGNORED_BUILDS なしで通るため --config.strict-dep-builds=false は付けない
+# - 検出の確認（2026-12-18）: lockfile の写しで vite の engines を node >=99.0.0 に
+#   すると、その 1 件を指摘して終了コード 1。node-version を 10.0.0 にすると 18 件で終了コード 1
+# - `pnpm audit deprecations` はゲートにしない。実測 0 件（No deprecated packages found）。
+#   非推奨は推移的依存で付くことが多くこのリポジトリ側で常に直せるとは限らないため、ゲートには
+#   せず手元で確かめるにとどめる
 
 on:
   push:
