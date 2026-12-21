@@ -569,6 +569,64 @@ mod tests {
         }
     }
 
+    /// 未適用のマイグレーションがある既存の DB を開くと、適用前の状態のバックアップが 1 つできる。
+    #[test]
+    fn 未適用のマイグレーションがある既存のdbを開くと適用前のバックアップができる() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("t.db");
+
+        // 0005 までを適用した旧バージョンの DB ファイルを作り、行を 1 つ入れておく。
+        {
+            let conn = Connection::open(&p).unwrap();
+            ensure_migration_table(&conn).unwrap();
+            for (v, sql) in MIGRATIONS.iter().filter(|(v, _)| *v <= 5) {
+                conn.execute_batch(sql).unwrap();
+                conn.execute("INSERT INTO schema_migration(version) VALUES (?1)", [v])
+                    .unwrap();
+            }
+            conn.execute(
+                "INSERT INTO objective (id, title, status) VALUES ('O1', 'o', 'done')",
+                [],
+            )
+            .unwrap();
+        }
+
+        drop(open(&p).unwrap());
+
+        let backups: Vec<_> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .filter(|path| {
+                path.file_name()
+                    .unwrap()
+                    .to_string_lossy()
+                    .starts_with("t.db.bak-")
+            })
+            .collect();
+        assert_eq!(backups.len(), 1, "バックアップ: {backups:?}");
+
+        // バックアップは 0005 までの旧スキーマのまま（objective は 0011 で goal になる）で、入れた行も残る。
+        let bak = Connection::open(&backups[0]).unwrap();
+        let version: i64 = bak
+            .query_row("SELECT MAX(version) FROM schema_migration", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(version, 5);
+        let (title, status): (String, String) = bak
+            .query_row("SELECT title, status FROM objective WHERE id = 'O1'", [], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .unwrap();
+        assert_eq!((title.as_str(), status.as_str()), ("o", "done"));
+        assert!(bak.prepare("SELECT * FROM goal").is_err());
+
+        // 本体のほうはマイグレーション済み。
+        let conn = Connection::open(&p).unwrap();
+        let status: String = conn
+            .query_row("SELECT status FROM goal WHERE id = 'O1'", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(status, "achieved");
+    }
+
     #[test]
     fn reopen_file_is_idempotent() {
         let dir = tempfile::tempdir().unwrap();
