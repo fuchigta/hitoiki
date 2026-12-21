@@ -164,7 +164,7 @@ cargo mutants --no-config -p hitoiki-core --test-tool nextest --file crates/hito
 
 結果は `mutants.out/` に出ます（Git の管理外）。`missed.txt` が生き残り（テストが検出できなかった変化）、`caught.txt` が検出できたもの、`unviable.txt` がビルドできなかった変化（数えない）、`outcomes.json` が件数の集計です。`hitoiki-core` のテストだけを回すため、`hitoiki-cli` などほかのクレートのテストでだけ確かめている関数は生き残りとして出ます。
 
-CI のゲートは、差分に掛かるミュータントの生き残りが上限（`mutation.yml` の `MAX_MISSED`）を超えたら落ちます。落ちたら `mutants-out-*` の成果物の `missed.txt` を見て、テストを足します。テストでは殺せない変化（等価なミュータント）なら、PR にその理由を書きます。`#[mutants::skip]` による除外は関数単位で検出力を失うので使いません。差分に掛かるミュータントが 0 件（Rust 以外やテストだけの変更など）のときは、何も試さずに成功します。
+CI のゲートは、差分に掛かるミュータントの生き残りが上限（`mutation.yml` の `MAX_MISSED`）を超えたら落ちます。落ちたら `mutants-out-<シャード>` の成果物の中の `mutants-out-<シャード>/missed.txt` を見て、テストを足します。plan が決めたシャードのどれかで `outcomes.json` が欠けているときや、試した件数が plan の件数と合わないときも、試した証拠が無いものとして落ちます。テストでは殺せない変化（等価なミュータント）なら、PR にその理由を書きます。`#[mutants::skip]` による除外は関数単位で検出力を失うので使いません。差分に掛かるミュータントが 0 件（Rust 以外やテストだけの変更など）のときは、何も試さずに成功します。
 
 ## ADR の構造チェック（regomark）
 

@@ -5,8 +5,13 @@
 #   EXPECTED        plan で数えた、差分に掛かるミュータントの件数
 #   MAX_MISSED      生き残り（missed）の上限。超えたら落とす
 #   PLAN_RESULT     plan ジョブの結果（success 以外なら落とす）
+#   SHARDS          plan が決めたシャード番号の JSON 配列（例: [0,1]。EXPECTED が 0 のときは []）
 #   MUTANTS_RESULT  シャードのジョブの結果（EXPECTED が 0 のときは skipped になる）
 #   OUTCOMES_DIR    mutants-out-<シャード>/ を置いたディレクトリ（既定はカレント）
+#
+# 各シャードの成果物は中身に mutants-out-<シャード>/ を含めてアップロードし、merge-multiple で
+# 取り込む。download-artifact は pattern に当たった成果物が 1 つだけだとサブディレクトリを作らずに
+# 展開するため、成果物名のディレクトリに頼るとシャードが 1 つのときだけ配置が変わる（PR #31 で発生）。
 set -euo pipefail
 : "${MAX_MISSED:?}"
 dir="${OUTCOMES_DIR:-.}"
@@ -16,10 +21,26 @@ if [[ "${PLAN_RESULT:-}" != "success" ]]; then
   exit 1
 fi
 : "${EXPECTED:?}"
+: "${SHARDS:?}"
+# jq -e は空配列（出力なし）を失敗にするので使わず、型が違うときだけ error で落とす
+if ! shards=$(jq -r 'if type == "array" and all(.[]; type == "number") then .[] else error("not shards") end' <<<"$SHARDS" 2>/dev/null); then
+  echo "::error::SHARDS '${SHARDS}' がシャード番号の配列でない"
+  exit 1
+fi
+mapfile -t shards <<<"$shards"
+[[ -z "${shards[0]:-}" ]] && shards=()
 
 if [[ "$EXPECTED" == "0" ]]; then
+  if (( ${#shards[@]} != 0 )); then
+    echo "::error::ミュータント 0 件なのにシャードが ${#shards[@]} 個ある（plan の出力が食い違っている）"
+    exit 1
+  fi
   echo "差分に掛かるミュータントは 0 件。試すものが無いので成功として扱う"
   exit 0
+fi
+if (( ${#shards[@]} == 0 )); then
+  echo "::error::ミュータントが ${EXPECTED} 件あるのにシャードが 0 個（plan の出力が食い違っている）"
+  exit 1
 fi
 
 if [[ "${MUTANTS_RESULT:-}" != "success" ]]; then
@@ -27,10 +48,20 @@ if [[ "${MUTANTS_RESULT:-}" != "success" ]]; then
   exit 1
 fi
 
+# plan が決めた全シャードについて、試した証拠（outcomes.json）を要求する。余分なものも認めない
+files=()
+for shard in "${shards[@]}"; do
+  f="$dir/mutants-out-${shard}/outcomes.json"
+  if [[ ! -f "$f" ]]; then
+    echo "::error::シャード ${shard} の outcomes.json（${f}）が無い。ミュータントを試した証拠が無いため落とす"
+    exit 1
+  fi
+  files+=("$f")
+done
 shopt -s nullglob
-files=("$dir"/mutants-out-*/outcomes.json)
-if (( ${#files[@]} == 0 )); then
-  echo "::error::outcomes.json が 1 つも無い。ミュータントを試した証拠が無いため落とす"
+found=("$dir"/mutants-out-*/outcomes.json)
+if (( ${#found[@]} != ${#files[@]} )); then
+  echo "::error::outcomes.json が ${#found[@]} 個あり、plan のシャード ${#files[@]} 個と一致しない"
   exit 1
 fi
 
@@ -56,7 +87,7 @@ fi
 
 if (( missed > 0 )); then
   echo "生き残ったミュータント:"
-  cat "$dir"/mutants-out-*/missed.txt | sed 's/^/  /'
+  for f in "${files[@]}"; do sed 's/^/  /' "$(dirname "$f")/missed.txt"; done
 fi
 
 if (( missed > MAX_MISSED )); then
