@@ -1,0 +1,10 @@
+# clippy の設定（cargo clippy --workspace --all-targets -- -D warnings で検査される）。
+#
+# 現在時刻は hitoiki_core::clock::Clock 経由で取得する（AGENTS.md「構成と横断規約」）。
+# 壁時計の時刻を直接取る関数を禁止する。経過時間の計測（std::time::Instant）は対象外。
+# 正当な例外は、その箇所に #[expect(clippy::disallowed_methods, reason = "...")] を付ける。
+disallowed-methods = [
+    { path = "chrono::Utc::now", reason = "時刻は Clock（hitoiki_core::clock）経由で取得する" },
+    { path = "chrono::Local::now", reason = "時刻は Clock（hitoiki_core::clock）経由で取得する" },
+    { path = "std::time::SystemTime::now", reason = "時刻は Clock（hitoiki_core::clock）経由で取得する" },
+]

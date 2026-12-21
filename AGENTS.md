@@ -4,7 +4,7 @@
 
 ## 守るべき制約（変更しない）
 
-以下はコードからは見えず、機械的な検査もない（レビューで守る）。
+以下はコードからは見えない。ほとんどはレビューで守る。機械的に止めているのは、`.spotter.yml` の `diff-content`（低レベルフックやキー状態の読み取り、DLL インジェクション・他プロセスのメモリ操作、ポートの待ち受け、HTTP サーバやテレメトリの依存、管理者権限の要求を新しく足すこと）と `publish-false` だけ。ログに出す値、同期・クラウド保存、実績入力フィールド、判断の委ね方、CLI からの網羅には検査がない。
 
 - ローカル完結。データの同期・クラウド保存・テレメトリは持たない。ネットワークに出てよいのは、設定で明示した ICS 取得と OpenAI 互換の自動判定、`hitoiki version --check` の実行時、`general.update_check = true` のときの 1 日 1 回の最新版確認だけ。
 - ネットワークポートを開かない。UI は Tauri の WebView 内でのみ表示し、ブラウザ向け配信やローカル HTTP サーバは持たない。プロセス間通信は名前付きパイプ（作成者ユーザーのみアクセス可）。
@@ -13,20 +13,20 @@
 - 実績入力フィールドは作らない。実績は常に `activity_segment` から算出し、見積もりは `task.estimate_min`（任意）のみ、計画は `plan_block` で表す。
 - 判断はユーザーに委ねる。確信が持てない自動判定は捨てずに `needs_review` にし、ユーザーが確定したものは `segment_confirmation` として最優先で適用する。時間の使い方に良し悪しの評価をつけない（通知・AI 振り返りの文言も同様）。
 - すべての機能は CLI から使えるようにする。GUI は CLI と同じ core のロジックの上に載せる。
-- ライセンスは MIT OR Apache-2.0 のデュアル（各クレートは `license.workspace = true` で `Cargo.toml` の `[workspace.package]` を継承。依存の permissive 限定は `deny.toml` で検査）。新規クレートには `publish = false` を付ける（検査はない）。
+- ライセンスは MIT OR Apache-2.0 のデュアル（各クレートは `license.workspace = true` で `Cargo.toml` の `[workspace.package]` を継承。依存の permissive 限定は `deny.toml` で検査）。新規クレートには `publish = false` を付ける（spotter の `publish-false` で検査）。
 
 ## 構成と横断規約
 
 - Cargo ワークスペース（構成と依存の置き方は `Cargo.toml` が正）。ドメインモデル・スキーマ・設定・時刻は `hitoiki-core` にあり、CLI と Tauri は必ず core の関数を呼ぶ（ロジックの重複禁止）。
 - スキーマ変更は既存のマイグレーションを書き換えず、`crates/hitoiki-core/migrations/` に追加して `db.rs` の `MIGRATIONS` に登録する（初回リリース前は 0001 の修正も可）。
-- 時刻は UTC の Unix ミリ秒（`Millis = i64`）。現在時刻は `Clock` トレイト経由で取得し、`Utc::now()` を直接呼ばない（テストのため）。ID は `id::new_id()`（ULID）。
+- 時刻は UTC の Unix ミリ秒（`Millis = i64`）。現在時刻は `Clock` トレイト経由で取得し、`Utc::now()` などを直接呼ばない（テストのため。`clippy.toml` の `disallowed-methods` で検査し、正当な例外は `#[expect(clippy::disallowed_methods, reason = ...)]` で受ける）。ID は `id::new_id()`（ULID）。
 - エラーは `hitoiki_core::Error`。CLI の終了コードは `Error::exit_code()`（0 成功、1 一般、2 引数、3 対象なし、4 曖昧）。
 - `HITOIKI_HOME` 環境変数で設定・DB の置き場所を一括で差し替えられる（テスト用）。コメント・ドキュメント・ユーザー向けメッセージは日本語。
 
 ## コマンド
 
 - テスト: `cargo test --workspace` / Lint: `cargo clippy --workspace --all-targets -- -D warnings` / フォーマット: `cargo fmt --all`
-- 依存の検査: `cargo deny check`（手元では advisories / bans / licenses / sources を全部見るが、CI のゲートは `check licenses` のみ）
+- 依存の検査: `cargo deny check`（CI も advisories / bans / licenses / sources の全部を見る。advisories は RustSec の DB 次第で変更なしでも落ちうる。直せない指摘は `deny.toml` の `ignore` に理由付きで受け入れる）
 - コミット前・CI の検査: `spotter check`（v0.13.0 以上。設置と使い方は `docs/dev/development.md`）。`.githooks/` の commit-msg / pre-push で動くが、spotter が無い環境ではスキップされる（CI の spotter ジョブが必ず検査する）。
 - UI を変更したら `ui/` で `pnpm exec vitest run --since-last-run` を実行し、変更の影響範囲だけをテストする（vitest 5.1 の実験的機能。`vitest run --changed <ref>` は Git ref に対して同じことをする）。
 - 終える前に `ui/` で `pnpm test` を実行し、全件を通す。
@@ -50,7 +50,7 @@
 
 Conventional Commits 形式 `<type>(<scope>): <日本語の要約>`（type の一覧は `.spotter.yml` の `commit-subject` が正で、`cliff.toml` との一致も検査される）。本文も日本語。マージコミットは検査の対象外。
 
-- scope は任意。crate 名から `hitoiki-` を除いたもの（`core`, `cli`, `daemon`, `app` など）、または `ui`, `docs`, `release` など（検査はない）。
+- scope は任意。crate 名から `hitoiki-` を除いたもの（`core`, `cli`, `daemon`, `app` など）、または `ui`, `docs`, `release`, `adr`, `deps`, `deps-dev` に限る（spotter の `commit-scope` で検査。名前を足すときは `.spotter.yml` の `scopes` を直す）。
 - 破壊的変更は `!` を付ける（例: `feat(cli)!: ...`）。
 
 ## リリース

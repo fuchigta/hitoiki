@@ -152,11 +152,22 @@ jobs:
             *) echo "cargo-mutants が終了コード ${code} で失敗した"; exit "$code" ;;
           esac
 
+      # 成果物の中身に mutants-out-<シャード>/ を含める。download-artifact は pattern に当たった
+      # 成果物が 1 つだけだと成果物名のディレクトリを作らずに展開するため（シャード 1 つのとき
+      # gate が outcomes.json を見つけられなかった。PR #31）、配置をシャード数に依存させない
+      - name: Stage outcomes
+        if: always()
+        run: |
+          mkdir -p mutants-upload
+          if [[ -d mutants.out ]]; then
+            mv mutants.out "mutants-upload/mutants-out-${{ matrix.shard }}"
+          fi
+
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: mutants-out-${{ matrix.shard }}
-          path: mutants.out
+          path: mutants-upload/
 
   gate:
     name: mutants (gate)
@@ -170,10 +181,13 @@ jobs:
         if: needs.plan.outputs.count != '0'
         with:
           pattern: mutants-out-*
+          # 各成果物は中身に mutants-out-<シャード>/ を持つので、まとめて展開しても混ざらない
+          merge-multiple: true
 
       - name: Gate
         env:
           PLAN_RESULT: ${{ needs.plan.result }}
           MUTANTS_RESULT: ${{ needs.mutants.result }}
           EXPECTED: ${{ needs.plan.outputs.count }}
+          SHARDS: ${{ needs.plan.outputs.shards }}
         run: .github/scripts/mutants-gate.sh

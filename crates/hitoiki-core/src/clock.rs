@@ -10,6 +10,7 @@ pub trait Clock: Send + Sync {
 pub struct SystemClock;
 
 impl Clock for SystemClock {
+    #[expect(clippy::disallowed_methods, reason = "壁時計を読む唯一の実装（clippy.toml）")]
     fn now_ms(&self) -> Millis {
         chrono::Utc::now().timestamp_millis()
     }

@@ -7,7 +7,7 @@
 - Rust（stable）。Windows 環境が基本です（収集器と通知は Windows 専用。非 Windows でもビルドとテストは通ります）。
 - Node.js 22.12 以上の 22 系、24 系、または 26 以上（常駐アプリのフロントエンド `ui/` 用。テストに使う vitest 5 の `engines` に合わせた要件です。CI は 24 を使います）。
 - pnpm 12.25.1（`ui/` のパッケージマネージャ。版は `ui/package.json` の `packageManager` で固定しています。導入は [pnpm のインストール手順](https://pnpm.io/installation) を参照）。
-- [cargo-deny](https://github.com/EmbarkStudios/cargo-deny)（依存クレートのライセンス検査用）。
+- [cargo-deny](https://github.com/EmbarkStudios/cargo-deny)（依存クレートのライセンス・脆弱性・取得元の検査用）。
 - [spotter](https://github.com/fuchigta/spotter) v0.13.0 以上（コミット前と CI の検査用。後述）。
 
 ## UI のビルド
@@ -139,9 +139,9 @@ cargo fmt --all
 cargo deny check
 ```
 
-CI（`.github/workflows/ci.yml`）では、fmt・clippy・test（Windows）、`cargo deny check licenses`、spotter の検査を実行します。UI は pnpm（`pnpm/action-setup` で `ui/package.json` の `packageManager` と同じ版を入れる）で `pnpm install --frozen-lockfile` / `pnpm run build` / `pnpm test` を通します。
+CI（`.github/workflows/ci.yml`）では、fmt・clippy・test（Windows）、`cargo deny check`（licenses / bans / sources と advisories の 2 ジョブ）、spotter の検査を実行します。advisories は RustSec の DB を実行時に取得するので、コードを変えていなくても新しい指摘で落ちることがあります。依存の更新で直すか、直せないものは `deny.toml` の `[advisories] ignore` に理由を書いて受け入れます。UI は pnpm（`pnpm/action-setup` で `ui/package.json` の `packageManager` と同じ版を入れる）で `pnpm install --frozen-lockfile` / `pnpm run build` / `pnpm test` を通します。
 
-依存クレートは MIT / Apache-2.0 / BSD などの permissive ライセンスのみです。新規クレートには `publish = false` を付けます。依存は `[workspace.dependencies]` に追加して `xxx.workspace = true` で参照します。
+依存クレートは MIT / Apache-2.0 / BSD などの permissive ライセンスのみです。新規クレートには `publish = false` を付けます（spotter の `publish-false` 検査で確かめます）。現在時刻は `Clock`（`crates/hitoiki-core/src/clock.rs`）経由で取得します。`chrono::Utc::now` / `chrono::Local::now` / `std::time::SystemTime::now` の直接呼び出しは `clippy.toml` で禁止しており、clippy で落ちます。依存は `[workspace.dependencies]` に追加して `xxx.workspace = true` で参照します。
 
 ## ミューテーションテスト
 
@@ -164,7 +164,7 @@ cargo mutants --no-config -p hitoiki-core --test-tool nextest --file crates/hito
 
 結果は `mutants.out/` に出ます（Git の管理外）。`missed.txt` が生き残り（テストが検出できなかった変化）、`caught.txt` が検出できたもの、`unviable.txt` がビルドできなかった変化（数えない）、`outcomes.json` が件数の集計です。`hitoiki-core` のテストだけを回すため、`hitoiki-cli` などほかのクレートのテストでだけ確かめている関数は生き残りとして出ます。
 
-CI のゲートは、差分に掛かるミュータントの生き残りが上限（`mutation.yml` の `MAX_MISSED`）を超えたら落ちます。落ちたら `mutants-out-*` の成果物の `missed.txt` を見て、テストを足します。テストでは殺せない変化（等価なミュータント）なら、PR にその理由を書きます。`#[mutants::skip]` による除外は関数単位で検出力を失うので使いません。差分に掛かるミュータントが 0 件（Rust 以外やテストだけの変更など）のときは、何も試さずに成功します。
+CI のゲートは、差分に掛かるミュータントの生き残りが上限（`mutation.yml` の `MAX_MISSED`）を超えたら落ちます。落ちたら `mutants-out-<シャード>` の成果物の中の `mutants-out-<シャード>/missed.txt` を見て、テストを足します。plan が決めたシャードのどれかで `outcomes.json` が欠けているときや、試した件数が plan の件数と合わないときも、試した証拠が無いものとして落ちます。テストでは殺せない変化（等価なミュータント）なら、PR にその理由を書きます。`#[mutants::skip]` による除外は関数単位で検出力を失うので使いません。差分に掛かるミュータントが 0 件（Rust 以外やテストだけの変更など）のときは、何も試さずに成功します。
 
 ## ADR の構造チェック（regomark）
 
@@ -232,7 +232,7 @@ Conventional Commits 形式で書きます。1 行目は次の形です。
 ```
 
 - **type**: `feat` / `fix` / `perf` / `refactor` / `docs` / `test` / `build` / `ci` / `chore` / `revert`
-- **scope**（任意）: crate 名から `hitoiki-` を除いたもの（`core`, `collect`, `collect-win`, `agents`, `calendar`, `judge`, `ipc`, `cli`, `daemon`, `app`）、または `ui`, `docs`, `release` など
+- **scope**（任意）: crate 名から `hitoiki-` を除いたもの（`core`, `collect`, `collect-win`, `agents`, `calendar`, `judge`, `ipc`, `cli`, `daemon`, `app`）、または `ui`, `docs`, `release`, `adr`, `deps`, `deps-dev`（`deps` / `deps-dev` は Dependabot が付けます）。これ以外の scope は spotter の `commit-scope` 検査で落ちるので、必要になったら `.spotter.yml` の `scopes` に足してください
 - 破壊的変更は `!` を付けます（例: `feat(cli)!: ...`）。
 - 要約と本文は日本語で書きます。
 - マージコミットは検査の対象外です。
