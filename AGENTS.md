@@ -4,7 +4,7 @@
 
 ## 守るべき制約（変更しない）
 
-以下はコードからは見えない。ほとんどはレビューで守る。機械的に止めているのは、`.spotter.yml` の `diff-content`（低レベルフックやキー状態の読み取り、DLL インジェクション・他プロセスのメモリ操作、ポートの待ち受け、HTTP サーバやテレメトリの依存、管理者権限の要求を新しく足すこと）だけ。ログに出す値、同期・クラウド保存、実績入力フィールド、判断の委ね方、CLI からの網羅には検査がない。
+以下はコードからは見えない。ほとんどはレビューで守る。機械的に止めているのは、`.spotter.yml` の `diff-content`（低レベルフックやキー状態の読み取り、DLL インジェクション・他プロセスのメモリ操作、ポートの待ち受け、HTTP サーバやテレメトリの依存、管理者権限の要求を新しく足すこと）と `publish-false` だけ。ログに出す値、同期・クラウド保存、実績入力フィールド、判断の委ね方、CLI からの網羅には検査がない。
 
 - ローカル完結。データの同期・クラウド保存・テレメトリは持たない。ネットワークに出てよいのは、設定で明示した ICS 取得と OpenAI 互換の自動判定、`hitoiki version --check` の実行時、`general.update_check = true` のときの 1 日 1 回の最新版確認だけ。
 - ネットワークポートを開かない。UI は Tauri の WebView 内でのみ表示し、ブラウザ向け配信やローカル HTTP サーバは持たない。プロセス間通信は名前付きパイプ（作成者ユーザーのみアクセス可）。
@@ -13,7 +13,7 @@
 - 実績入力フィールドは作らない。実績は常に `activity_segment` から算出し、見積もりは `task.estimate_min`（任意）のみ、計画は `plan_block` で表す。
 - 判断はユーザーに委ねる。確信が持てない自動判定は捨てずに `needs_review` にし、ユーザーが確定したものは `segment_confirmation` として最優先で適用する。時間の使い方に良し悪しの評価をつけない（通知・AI 振り返りの文言も同様）。
 - すべての機能は CLI から使えるようにする。GUI は CLI と同じ core のロジックの上に載せる。
-- ライセンスは MIT OR Apache-2.0 のデュアル（各クレートは `license.workspace = true` で `Cargo.toml` の `[workspace.package]` を継承。依存の permissive 限定は `deny.toml` で検査）。新規クレートには `publish = false` を付ける（検査はない）。
+- ライセンスは MIT OR Apache-2.0 のデュアル（各クレートは `license.workspace = true` で `Cargo.toml` の `[workspace.package]` を継承。依存の permissive 限定は `deny.toml` で検査）。新規クレートには `publish = false` を付ける（spotter の `publish-false` で検査）。
 
 ## 構成と横断規約
 
@@ -50,7 +50,7 @@
 
 Conventional Commits 形式 `<type>(<scope>): <日本語の要約>`（type の一覧は `.spotter.yml` の `commit-subject` が正で、`cliff.toml` との一致も検査される）。本文も日本語。マージコミットは検査の対象外。
 
-- scope は任意。crate 名から `hitoiki-` を除いたもの（`core`, `cli`, `daemon`, `app` など）、または `ui`, `docs`, `release` など（検査はない）。
+- scope は任意。crate 名から `hitoiki-` を除いたもの（`core`, `cli`, `daemon`, `app` など）、または `ui`, `docs`, `release`, `adr`, `deps`, `deps-dev` に限る（spotter の `commit-scope` で検査。名前を足すときは `.spotter.yml` の `scopes` を直す）。
 - 破壊的変更は `!` を付ける（例: `feat(cli)!: ...`）。
 
 ## リリース

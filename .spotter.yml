@@ -2,12 +2,41 @@
 # 設置と使い方は docs/dev/development.md を参照。
 required_version: v0.13.0
 
+# リポジトリ固有の検査（スクリプトは .github/scripts/ に置く）。Windows でも動くよう bash を明示する。
+types:
+  commit-scope:
+    command: bash
+    args: [.github/scripts/spotter-commit-scope.sh]
+    transport: args
+    schema:
+      simple:
+        scopes: { type: array, items: string }
+    default:
+      granularity: per-commit
+  publish-false:
+    command: bash
+    args: [.github/scripts/spotter-publish-false.sh]
+    default:
+      granularity: worktree
+
 checks:
   # コミットの 1 行目: <type>(<scope>): <日本語の要約>（AGENTS.md「コミット規約」）。
   # マージコミットは対象外。免除トレーラは既定で無効。
   commit-subject:
     type: commit-subject
     allowed_types: [feat, fix, perf, refactor, docs, test, build, ci, chore, revert]
+
+  # コミット件名の scope は crates/ のクレート名から hitoiki- を除いたもの（スクリプトが
+  # crates/ から集める）か、ここに挙げた名前に限る（AGENTS.md「コミット規約」）。scope は省略可。
+  # 2026-12-21 時点の履歴で使われていた scope（ui core release app cli adr ipc deps deps-dev
+  # collect）はすべて通る。deps / deps-dev は Dependabot が付ける。
+  commit-scope:
+    type: commit-scope
+    scopes: [ui, docs, release, adr, deps, deps-dev]
+
+  # 各クレートに publish = false があること（AGENTS.md「守るべき制約」）。
+  publish-false:
+    type: publish-false
 
   # cliff.toml の type 一覧（CHANGELOG の下書き）と allowed_types の二重管理を防ぐ。
   commit-types-consistency:
