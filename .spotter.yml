@@ -81,6 +81,49 @@ checks:
         doc: docs/user/install.md
         when: '(setup\.exe|windows-x64|\.zip)'
 
+  # 守るべき制約（AGENTS.md）に反する API・依存・設定の新規追加を止める。
+  # 差分の追加行だけを見るので、既存の行や文書・テスト（crates/*/tests/）は対象外。
+  # 決定的に判定できるもの（名前そのものが違反を意味するもの）だけを置く。ログに出す値・
+  # 同期やクラウド保存・実績入力フィールドのように変数名や設計で決まるものはレビューで守る。
+  # 正当な例外は、そのコミット自身に `Diff-Content: skip <理由>` を書いて通す。
+  # 検出の確認（2026-12-21、v0.13.0）: 各ルールに一致する行を足したコミットで失敗し、
+  # 同じ名前を docs/ や crates/*/tests/ に足しただけでは失敗しないことを確かめた。
+  diff-content:
+    type: diff-content
+    deny:
+      # キー入力を記録しない（RegisterHotKey は可）。低レベルフックとキー状態の読み取り。
+      - pattern: '\b(SetWindowsHookEx[AW]?|WH_(KEYBOARD|MOUSE)(_LL)?|GetAsyncKeyState|GetKeyboardState|RegisterRawInputDevices|GetRawInputData)\b'
+        reason: 'キー入力・マウスのフックや読み取り（AGENTS.md「守るべき制約」）'
+        paths: 'crates/*/src/**/*.rs'
+      # DLL インジェクションと他プロセスのメモリの読み書き。
+      - pattern: '\b(CreateRemoteThread(Ex)?|WriteProcessMemory|ReadProcessMemory|VirtualAllocEx|NtReadVirtualMemory|QueueUserAPC|PROCESS_VM_(READ|WRITE|OPERATION))\b'
+        reason: 'DLL インジェクション・他プロセスのメモリ操作（AGENTS.md「守るべき制約」）'
+        paths: 'crates/*/src/**/*.rs'
+      # ネットワークポートを開かない（クライアントとしての接続は対象外）。
+      - pattern: '\b(TcpListener|UdpSocket|tiny_http|axum|actix_web|warp|tauri_plugin_localhost)\b'
+        reason: 'ネットワークポートの待ち受け（AGENTS.md「守るべき制約」）'
+        paths: 'crates/*/src/**/*.rs'
+      - pattern: '^\s*"?(tiny_http|tiny-http|axum|actix-web|warp|rocket|poem|salvo|tauri-plugin-localhost)"?\s*='
+        reason: 'HTTP サーバの依存（AGENTS.md「守るべき制約」）'
+        paths: '{Cargo.toml,crates/*/Cargo.toml}'
+      # テレメトリを持たない。
+      - pattern: '^\s*"?(sentry|opentelemetry|posthog|aptabase|tauri-plugin-aptabase)[\w-]*"?\s*='
+        reason: 'テレメトリの依存（AGENTS.md「守るべき制約」）'
+        paths: '{Cargo.toml,crates/*/Cargo.toml}'
+      - pattern: '"(@sentry/[^"]*|posthog-js|@opentelemetry/[^"]*|@vercel/analytics|mixpanel-browser|@segment/[^"]*|@aptabase/[^"]*)"\s*:'
+        reason: 'テレメトリの依存（AGENTS.md「守るべき制約」）'
+        paths: 'ui/package.json'
+      # 管理者権限を要求しない。
+      - pattern: '"installMode"\s*:\s*"(perMachine|both)"'
+        reason: '管理者権限が要るインストール（AGENTS.md「守るべき制約」）'
+        paths: 'crates/hitoiki-app/tauri*.json'
+      - pattern: '(?i)\bRequestExecutionLevel\s+(admin|highest)\b|requireAdministrator|highestAvailable'
+        reason: '管理者権限の要求（AGENTS.md「守るべき制約」）'
+        paths: 'crates/**'
+      - pattern: '"runas"'
+        reason: '管理者権限への昇格（AGENTS.md「守るべき制約」）'
+        paths: 'crates/*/src/**/*.rs'
+
   # 文書が挙げるパス（バッククォート内）が実在すること。
   doc-paths:
     type: doc-paths
