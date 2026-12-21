@@ -26,7 +26,7 @@
 ## コマンド
 
 - テスト: `cargo test --workspace` / Lint: `cargo clippy --workspace --all-targets -- -D warnings` / フォーマット: `cargo fmt --all`
-- 依存の検査: `cargo deny check`（手元では advisories / bans / licenses / sources を全部見るが、CI のゲートは `check licenses` のみ）
+- 依存の検査: `cargo deny check`（CI も advisories / bans / licenses / sources の全部を見る。advisories は RustSec の DB 次第で変更なしでも落ちうる。直せない指摘は `deny.toml` の `ignore` に理由付きで受け入れる）
 - コミット前・CI の検査: `spotter check`（v0.13.0 以上。設置と使い方は `docs/dev/development.md`）。`.githooks/` の commit-msg / pre-push で動くが、spotter が無い環境ではスキップされる（CI の spotter ジョブが必ず検査する）。
 - UI を変更したら `ui/` で `pnpm exec vitest run --since-last-run` を実行し、変更の影響範囲だけをテストする（vitest 5.1 の実験的機能。`vitest run --changed <ref>` は Git ref に対して同じことをする）。
 - 終える前に `ui/` で `pnpm test` を実行し、全件を通す。

@@ -61,15 +61,28 @@ jobs:
       - name: Test
         run: cargo test --workspace
 
-  licenses:
-    name: license check (cargo-deny)
+  # 依存の検査（deny.toml）。手元の `cargo deny check` と同じ 4 種を見る。
+  # - licenses / bans / sources は Cargo.lock と deny.toml だけで決まる（同じ入力なら同じ結果）。
+  # - advisories は RustSec の DB を実行時に取得するため、コードを変えていなくても新しい指摘で
+  #   落ちることがある。落ちたら依存の更新で直すか、直せないものは deny.toml の
+  #   [advisories] ignore に理由を書いて受け入れる。原因が分かるようにジョブを分けている。
+  # - 検出の確認（2026-12-21、cargo-deny 0.22.2）: ワイルドカード依存（itoa = "*"）で bans、
+  #   git 依存で sources、url を 2.5.8 に戻すと advisories（RUSTSEC-2026-0592）が失敗する。
+  cargo-deny:
+    name: cargo-deny (${{ matrix.checks }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        checks:
+          - licenses bans sources
+          - advisories
     steps:
       - uses: actions/checkout@v7
 
       - uses: EmbarkStudios/cargo-deny-action@v2
         with:
-          command: check licenses
+          command: check ${{ matrix.checks }}
 
   # コミット前フックと同じ検査（.spotter.yml）を CI でも実行する。
   # フックを回避したコミットを最後に拾う役割。

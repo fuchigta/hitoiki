@@ -16,10 +16,16 @@ no-default-features = false
 [advisories]
 version = 2
 # 既知の脆弱性（RustSec）は cargo-deny のデフォルトで拒否される。
-# 未メンテナンスの警告は情報として扱う。
+# 未メンテナンスは直接の依存（ワークスペースのクレートが直接使うもの）だけをエラーにする。
 unmaintained = "workspace"
 yanked = "warn"
-ignore = []
+# 受け入れている指摘。理由を必ず書き、解消したら消す（CI の advisories ジョブがこの設定で検査する）。
+ignore = [
+    # chrono / chrono-tz は未メンテナンス（修正版は無い）。時刻の扱いは core 全体と DB の値の形式に
+    # 関わり、jiff 等への置き換えは本番コードの書き換えになるため別に扱う（2026-12-21 時点）。
+    { id = "RUSTSEC-2026-0543", reason = "chrono 未メンテナンス。置き換えは別作業" },
+    { id = "RUSTSEC-2026-0555", reason = "chrono-tz 未メンテナンス。置き換えは別作業" },
+]
 
 [licenses]
 version = 2
