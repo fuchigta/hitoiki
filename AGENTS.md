@@ -19,7 +19,7 @@
 
 - Cargo ワークスペース（構成と依存の置き方は `Cargo.toml` が正）。ドメインモデル・スキーマ・設定・時刻は `hitoiki-core` にあり、CLI と Tauri は必ず core の関数を呼ぶ（ロジックの重複禁止）。
 - スキーマ変更は既存のマイグレーションを書き換えず、`crates/hitoiki-core/migrations/` に追加して `db.rs` の `MIGRATIONS` に登録する（初回リリース前は 0001 の修正も可）。
-- 時刻は UTC の Unix ミリ秒（`Millis = i64`）。現在時刻は `Clock` トレイト経由で取得し、`Utc::now()` を直接呼ばない（テストのため）。ID は `id::new_id()`（ULID）。
+- 時刻は UTC の Unix ミリ秒（`Millis = i64`）。現在時刻は `Clock` トレイト経由で取得し、`Utc::now()` などを直接呼ばない（テストのため。`clippy.toml` の `disallowed-methods` で検査し、正当な例外は `#[expect(clippy::disallowed_methods, reason = ...)]` で受ける）。ID は `id::new_id()`（ULID）。
 - エラーは `hitoiki_core::Error`。CLI の終了コードは `Error::exit_code()`（0 成功、1 一般、2 引数、3 対象なし、4 曖昧）。
 - `HITOIKI_HOME` 環境変数で設定・DB の置き場所を一括で差し替えられる（テスト用）。コメント・ドキュメント・ユーザー向けメッセージは日本語。
 

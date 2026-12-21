@@ -141,7 +141,7 @@ cargo deny check
 
 CI（`.github/workflows/ci.yml`）では、fmt・clippy・test（Windows）、`cargo deny check`（licenses / bans / sources と advisories の 2 ジョブ）、spotter の検査を実行します。advisories は RustSec の DB を実行時に取得するので、コードを変えていなくても新しい指摘で落ちることがあります。依存の更新で直すか、直せないものは `deny.toml` の `[advisories] ignore` に理由を書いて受け入れます。UI は pnpm（`pnpm/action-setup` で `ui/package.json` の `packageManager` と同じ版を入れる）で `pnpm install --frozen-lockfile` / `pnpm run build` / `pnpm test` を通します。
 
-依存クレートは MIT / Apache-2.0 / BSD などの permissive ライセンスのみです。新規クレートには `publish = false` を付けます（spotter の `publish-false` 検査で確かめます）。依存は `[workspace.dependencies]` に追加して `xxx.workspace = true` で参照します。
+依存クレートは MIT / Apache-2.0 / BSD などの permissive ライセンスのみです。新規クレートには `publish = false` を付けます（spotter の `publish-false` 検査で確かめます）。現在時刻は `Clock`（`crates/hitoiki-core/src/clock.rs`）経由で取得します。`chrono::Utc::now` / `chrono::Local::now` / `std::time::SystemTime::now` の直接呼び出しは `clippy.toml` で禁止しており、clippy で落ちます。依存は `[workspace.dependencies]` に追加して `xxx.workspace = true` で参照します。
 
 ## ミューテーションテスト
 

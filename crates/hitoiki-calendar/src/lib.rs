@@ -97,6 +97,10 @@ impl CalendarAdapter for IcsAdapter {
         let text = self
             .download()
             .with_context(|| format!("カレンダー {} の取得に失敗", self.name))?;
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "既存の直接呼び出し。IcsAdapter に Clock を渡す変更は別に行う"
+        )]
         let fetched_at = self
             .fetched_at
             .unwrap_or_else(|| chrono::Utc::now().timestamp_millis());

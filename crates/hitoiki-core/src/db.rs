@@ -99,6 +99,10 @@ fn migrate(conn: &mut Connection) -> Result<()> {
 }
 
 fn backup(conn: &Connection, path: &Path) -> Result<()> {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "バックアップのファイル名に付ける現地時刻。記録する時刻ではない"
+    )]
     let stamp = chrono::Local::now().format("%Y%m%d%H%M%S");
     let dest = path.with_extension(format!("db.bak-{stamp}"));
     conn.execute("VACUUM INTO ?1", [dest.to_string_lossy()])?;
