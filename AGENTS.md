@@ -1,10 +1,10 @@
 # Hitoiki 開発メモ
 
-用語: `GLOSSARY.md`（ユビキタス言語。画面・CLI・文書・コードの名前はここに揃える。用語を変えるときは先にここを直す）。決定の記録: `docs/adr/`。
-
-設計: `docs/dev/architecture.md`（現在の実装に基づく設計ドキュメント。コードと食い違う場合はコードが正）。文書の構成は下の「ドキュメント」を参照。
+用語: `GLOSSARY.md`（ユビキタス言語。画面・CLI・文書・コードの名前はここに揃える。用語を変えるときは先にここを直す）。決定の記録: `docs/adr/`（Nygard 形式の Status / Context / Decision / Consequences、日本語。構造は regomark で検査）。設計: `docs/dev/architecture.md`（コードと食い違う場合はコードが正）。
 
 ## 守るべき制約（変更しない）
+
+以下はコードからは見えず、機械的な検査もない（レビューで守る）。
 
 - ローカル完結。データの同期・クラウド保存・テレメトリは持たない。ネットワークに出てよいのは、設定で明示した ICS 取得と OpenAI 互換の自動判定、`hitoiki version --check` の実行時、`general.update_check = true` のときの 1 日 1 回の最新版確認だけ。
 - ネットワークポートを開かない。UI は Tauri の WebView 内でのみ表示し、ブラウザ向け配信やローカル HTTP サーバは持たない。プロセス間通信は名前付きパイプ（作成者ユーザーのみアクセス可）。
@@ -13,50 +13,46 @@
 - 実績入力フィールドは作らない。実績は常に `activity_segment` から算出し、見積もりは `task.estimate_min`（任意）のみ、計画は `plan_block` で表す。
 - 判断はユーザーに委ねる。確信が持てない自動判定は捨てずに `needs_review` にし、ユーザーが確定したものは `segment_confirmation` として最優先で適用する。時間の使い方に良し悪しの評価をつけない（通知・AI 振り返りの文言も同様）。
 - すべての機能は CLI から使えるようにする。GUI は CLI と同じ core のロジックの上に載せる。
-- ライセンスは MIT OR Apache-2.0 のデュアル。各クレートの `Cargo.toml` に `license = "MIT OR Apache-2.0"` を設定する。
+- ライセンスは MIT OR Apache-2.0 のデュアル（各クレートは `license.workspace = true` で `Cargo.toml` の `[workspace.package]` を継承。依存の permissive 限定は `deny.toml` で検査）。新規クレートには `publish = false` を付ける（検査はない）。
 
-## 構成
+## 構成と横断規約
 
-- Cargo ワークスペース。`crates/*` が自動でメンバーになる。依存は `[workspace.dependencies]` に追加して `xxx.workspace = true` で参照する。
-- `hitoiki-core`: ドメインモデル（`model.rs`）、スキーマ（`migrations/*.sql`、`db.rs` の `MIGRATIONS` に登録）、設定（`config.rs`）、時刻（`timefmt.rs`、`clock.rs`）。CLI と Tauri は必ず core の関数を呼ぶ（ロジックの重複禁止）。
-- スキーマ変更は既存のマイグレーションを書き換えず、`0002_xxx.sql` を追加する（初回リリース前は 0001 の修正も可）。
-
-## 規約
-
-- 時刻は UTC の Unix ミリ秒（`Millis = i64`）。現在時刻は `Clock` トレイト経由で取得し、`Utc::now()` を直接呼ばない（テストのため）。
-- ID は `id::new_id()`（ULID）。
+- Cargo ワークスペース（構成と依存の置き方は `Cargo.toml` が正）。ドメインモデル・スキーマ・設定・時刻は `hitoiki-core` にあり、CLI と Tauri は必ず core の関数を呼ぶ（ロジックの重複禁止）。
+- スキーマ変更は既存のマイグレーションを書き換えず、`crates/hitoiki-core/migrations/` に追加して `db.rs` の `MIGRATIONS` に登録する（初回リリース前は 0001 の修正も可）。
+- 時刻は UTC の Unix ミリ秒（`Millis = i64`）。現在時刻は `Clock` トレイト経由で取得し、`Utc::now()` を直接呼ばない（テストのため）。ID は `id::new_id()`（ULID）。
 - エラーは `hitoiki_core::Error`。CLI の終了コードは `Error::exit_code()`（0 成功、1 一般、2 引数、3 対象なし、4 曖昧）。
-- `HITOIKI_HOME` 環境変数で設定・DB の置き場所を一括で差し替えられる（テスト用）。
-- コメント・ドキュメント・ユーザー向けメッセージは日本語。
-- キー入力の記録、低レベルフック（`WH_KEYBOARD_LL` 等）、DLL インジェクション、ネットワークポートを開くことは禁止。
-- 依存クレートは MIT / Apache-2.0 / BSD 等の permissive ライセンスのみ（`cargo deny check` で検査。新規クレートには `publish = false` を付ける）。
+- `HITOIKI_HOME` 環境変数で設定・DB の置き場所を一括で差し替えられる（テスト用）。コメント・ドキュメント・ユーザー向けメッセージは日本語。
 
 ## コマンド
 
-- テスト: `cargo test --workspace`
-- Lint: `cargo clippy --workspace --all-targets -- -D warnings`
-- フォーマット: `cargo fmt --all`
-- 依存の検査: `cargo deny check`
-- コミット前・CI の検査: `spotter check`（v0.13.0 以上。設置と使い方は `docs/dev/development.md`）
+- テスト: `cargo test --workspace` / Lint: `cargo clippy --workspace --all-targets -- -D warnings` / フォーマット: `cargo fmt --all`
+- 依存の検査: `cargo deny check`（手元では advisories / bans / licenses / sources を全部見るが、CI のゲートは `check licenses` のみ）
+- コミット前・CI の検査: `spotter check`（v0.13.0 以上。設置と使い方は `docs/dev/development.md`）。`.githooks/` の commit-msg / pre-push で動くが、spotter が無い環境ではスキップされる（CI の spotter ジョブが必ず検査する）。
 - UI を変更したら `ui/` で `pnpm exec vitest run --since-last-run` を実行し、変更の影響範囲だけをテストする（vitest 5.1 の実験的機能。`vitest run --changed <ref>` は Git ref に対して同じことをする）。
 - 終える前に `ui/` で `pnpm test` を実行し、全件を通す。
 
+## CI の品質ゲート（値と根拠は各設定・ワークフローのコメントが正）
+
+- 複雑度（cccc、`cccc.toml`、`.github/workflows/check.yml`）と重複（jscpd、`.jscpd.json`、`.github/workflows/jscpd.yml`）はラチェット。改善して実測の最大値・重複率が下がったら閾値も引き下げる。テスト・開発用コードは対象外。jscpd の threshold は行の重複率と比べられる。手元で測るときは CLI の `--ignore` を渡さず `.jscpd.json` を使う（`--ignore` は設定の ignore を置き換える）。
+- ミューテーション（`.github/workflows/mutation.yml`、cargo-mutants 27.1.0 + cargo-nextest）: `hitoiki-core` の差分に掛かるミュータントだけを試し、生き残りの上限でゲート。生き残りはテストを足して殺すのが基本。等価ミュータントは `#[mutants::skip]` を使わず上限で受け、超えたら PR に理由を書いて上限を見直す。回し方は `docs/dev/development.md`。
+- ADR の構造（`.github/workflows/regomark.yml`、regomark と OPA の版は `mise.toml` / `mise.lock` で固定）。
+- `pnpm audit engines`（`.github/workflows/audit.yml`）: `ui/` の依存の engines 互換を lockfile で検査。pnpm 12.24.0 以降が要る（`ui/package.json` の `packageManager` と各ワークフローの `version` を揃える）。
+- 性質テスト（proptest、版は `Cargo.toml` で固定）は今は `crates/hitoiki-core/src/timefmt.rs` にあり、ケース数は `with_cases` で明示する。
+
 ## ドキュメント
 
-- 利用者向けは `docs/user/`（install / getting-started / daily-use / cli / configuration / privacy / troubleshooting）。README.md は概要とリンクだけにして薄く保つ。
-- 開発者向けは `docs/dev/`（architecture / development / release）。
-- 挙動を変えたら、対応する文書も同じコミットで更新する（ソースと文書の対応は `.spotter.yml` の `doc-sync` で検査される）。
+- 利用者向けは `docs/user/`、開発者向けは `docs/dev/`。README.md は概要とリンクだけにして薄く保つ。
+- 挙動を変えたら、対応する文書も同じコミットで更新する（対応は `.spotter.yml` の `doc-sync` で検査される）。
 - 利用者向けの変更は `CHANGELOG.md` の `[Unreleased]` に反映する（リリース時にまとめて整える。手順は `docs/dev/release.md`）。
+- この文書のバッククォート内のパスと Markdown リンクも spotter（doc-paths / doc-links）が実在を検査する。spotter のスキル（spotter-docs / spotter-refactor / spotter-setup / spotter-triage）は `.agents/skills/` と `.claude/skills/` に同梱。
 
 ## コミット規約
 
-Conventional Commits 形式 `<type>(<scope>): <日本語の要約>`（spotter の `commit-subject` で検査される）。
+Conventional Commits 形式 `<type>(<scope>): <日本語の要約>`（type の一覧は `.spotter.yml` の `commit-subject` が正で、`cliff.toml` との一致も検査される）。本文も日本語。マージコミットは検査の対象外。
 
-- type: `feat` / `fix` / `perf` / `refactor` / `docs` / `test` / `build` / `ci` / `chore` / `revert`
-- scope は任意。crate 名から `hitoiki-` を除いたもの（`core`, `collect`, `collect-win`, `agents`, `calendar`, `judge`, `ipc`, `cli`, `daemon`, `app`）、または `ui`, `docs`, `release` など。
+- scope は任意。crate 名から `hitoiki-` を除いたもの（`core`, `cli`, `daemon`, `app` など）、または `ui`, `docs`, `release` など（検査はない）。
 - 破壊的変更は `!` を付ける（例: `feat(cli)!: ...`）。
-- 要約・本文は日本語。マージコミットは検査の対象外。
 
 ## リリース
 
-バージョンの上げ方、CHANGELOG の作り方、タグの push、インストーラー（NSIS）のローカルビルドは `docs/dev/release.md` にある。インストーラーの注意点（`externalBin` は `tauri.bundle.conf.json` にだけ書く、`productName` は `Hitoiki`（インストール先がデータ置き場と同じフォルダになる）、自動起動エントリ名は `Hitoiki` 固定）も同文書を参照。
+バージョンの上げ方、CHANGELOG の作り方、タグの push、インストーラー（NSIS）のローカルビルドと注意点（`externalBin`・`productName`・自動起動エントリ名）は `docs/dev/release.md` を参照。
