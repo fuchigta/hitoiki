@@ -37,6 +37,7 @@
 - ミューテーション（`.github/workflows/mutation.yml`、cargo-mutants 27.1.0 + cargo-nextest）: `hitoiki-core` の差分に掛かるミュータントだけを試し、生き残りの上限でゲート。生き残りはテストを足して殺すのが基本。等価ミュータントは `#[mutants::skip]` を使わず上限で受け、超えたら PR に理由を書いて上限を見直す。回し方は `docs/dev/development.md`。
 - ADR の構造（`.github/workflows/regomark.yml`、regomark と OPA の版は `mise.toml` / `mise.lock` で固定）。
 - `pnpm audit engines`（`.github/workflows/audit.yml`）: `ui/` の依存の engines 互換を lockfile で検査。pnpm 12.24.0 以降が要る（`ui/package.json` の `packageManager` と各ワークフローの `version` を揃える）。
+- 操作シナリオ（flows、`.github/workflows/ci.yml` の Windows ジョブ）: `ui/scripts/flows/` を全部実行する。再試行なし。利用者の主要な操作の流れの契約なので、通すために期待値を緩めたりシナリオを消したりしない。必要なら理由を PR に書いて確認を待つ。画面構成の変更に合わせた追随修正は可。`.claude/settings.json` の ask は編集ツール向けで、シェル経由の書き換えは防ぎきれない。守りの本体は CI と、flows を変えた PR のレビュー。
 - 性質テスト（proptest、版は `Cargo.toml` で固定）は今は `crates/hitoiki-core/src/timefmt.rs` にあり、ケース数は `with_cases` で明示する。
 
 ## ドキュメント
