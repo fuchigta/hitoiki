@@ -92,6 +92,8 @@ pnpm run flows --flow tasks   # 1 本だけ実行
 
 シナリオは画面ごとに 1 ファイルで、`{ name, scenario, screen, run({ page }) }` を default export します。要素は `getByRole` と accessible name で選び（スタイルのクラス名に頼らない）、結果は `window.__mock.state`（`scripts/lib/flow.mjs` の `mockState`）か画面で確かめます。画面の構成を変えて壊れたら、該当の 1 ファイルだけを直します。Vite の起動やブラウザの起動などの共通部分は `ui/scripts/lib/harness.mjs` にあり、`pnpm run shots` と共有しています。
 
+CI（`.github/workflows/ci.yml` の Windows ジョブ）でも PR と push のたびに全部を実行し、1 本でも失敗すれば CI が落ちます。失敗時の画面は成果物 `ui-flows-failures` に残ります。再試行はしません。たまに落ちるシナリオは、再実行で通さずにバグとして直します。
+
 ### UI の細かい不統一の検査（audit）
 
 ```powershell
@@ -139,7 +141,7 @@ cargo fmt --all
 cargo deny check
 ```
 
-CI（`.github/workflows/ci.yml`）では、fmt・clippy・test（Windows）、`cargo deny check`（licenses / bans / sources と advisories の 2 ジョブ）、spotter の検査を実行します。advisories は RustSec の DB を実行時に取得するので、コードを変えていなくても新しい指摘で落ちることがあります。依存の更新で直すか、直せないものは `deny.toml` の `[advisories] ignore` に理由を書いて受け入れます。UI は pnpm（`pnpm/action-setup` で `ui/package.json` の `packageManager` と同じ版を入れる）で `pnpm install --frozen-lockfile` / `pnpm run build` / `pnpm test` を通します。
+CI（`.github/workflows/ci.yml`）では、fmt・clippy・test（Windows）、`cargo deny check`（licenses / bans / sources と advisories の 2 ジョブ）、spotter の検査を実行します。advisories は RustSec の DB を実行時に取得するので、コードを変えていなくても新しい指摘で落ちることがあります。依存の更新で直すか、直せないものは `deny.toml` の `[advisories] ignore` に理由を書いて受け入れます。UI は pnpm（`pnpm/action-setup` で `ui/package.json` の `packageManager` と同じ版を入れる）で `pnpm install --frozen-lockfile` / `pnpm run build` / `pnpm test` / `pnpm run flows`（[操作シナリオ](#操作シナリオflows)）を通します。
 
 依存クレートは MIT / Apache-2.0 / BSD などの permissive ライセンスのみです。新規クレートには `publish = false` を付けます（spotter の `publish-false` 検査で確かめます）。現在時刻は `Clock`（`crates/hitoiki-core/src/clock.rs`）経由で取得します。`chrono::Utc::now` / `chrono::Local::now` / `std::time::SystemTime::now` の直接呼び出しは `clippy.toml` で禁止しており、clippy で落ちます。依存は `[workspace.dependencies]` に追加して `xxx.workspace = true` で参照します。
 

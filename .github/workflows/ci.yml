@@ -42,6 +42,24 @@ jobs:
           pnpm run build
           pnpm test
 
+      # 利用者の主要な操作の流れ（ui/scripts/flows/）のゲート。ランナーに入っている Edge を使い、
+      # ブラウザはダウンロードしない。再試行はしない（たまに落ちるならバグとして直す）。
+      # Build UI に混ぜない: pwsh の複数行 run は最後のコマンドの終了コードしか見ず、pnpm test の失敗が隠れる。
+      # timeout は固まったときの保険。手元の実測は 12 本で約 24 秒。全部が最初の待ち（5 秒）で
+      # 失敗しても 2 分以内に終わるので、5 分あれば失敗の理由を出し切れる。
+      - name: UI flows（操作シナリオ）
+        working-directory: ui
+        timeout-minutes: 5
+        run: pnpm run flows
+
+      # 失敗したシナリオの画面。ブラウザの起動前に落ちたときや、ほかの手順の失敗では画像が無い。
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: ui-flows-failures
+          path: ui/shots/flows/*.png
+          if-no-files-found: ignore
+
       # release.yml はインストーラーのビルドで ui/node_modules/.bin/tauri を直接呼ぶ。
       # release はタグの push でしか走らないので、同じ経路で解決できることをここで確かめる。
       - name: Check tauri CLI path (release.yml と同じ経路)
