@@ -94,11 +94,12 @@ pnpm run flows --flow tasks   # 1 本だけ実行
 
 CI（`.github/workflows/ci.yml` の Windows ジョブ）でも PR と push のたびに全部を実行し、1 本でも失敗すれば CI が落ちます。失敗時の画面は成果物 `ui-flows-failures` に残ります。再試行はしません。たまに落ちるシナリオは、再実行で通さずにバグとして直します。
 
-シナリオは利用者の操作の流れの契約なので、`.claude/settings.json` の `permissions.ask` で、Claude Code が `ui/scripts/flows/` と共通部品（`ui/scripts/lib/harness.mjs`・`ui/scripts/lib/flow.mjs`）を編集する前に確認を挟みます。
+シナリオは利用者の操作の流れの契約なので、`.claude/settings.json` の `permissions.ask` で、Claude Code が `ui/scripts/flows/`、実行役の `ui/scripts/flows.mjs`、共通部品（`ui/scripts/lib/harness.mjs`・`ui/scripts/lib/flow.mjs`）を編集する前に確認を挟みます。
 
 - 確認が出たら、変更の中身を見て決めます。画面構成の変更に合わせた追随修正（ボタンの名前や手順の変更）なら承認します。期待値を緩める変更やシナリオの削除は、理由を PR に書いて確認を待ちます。
-- 確認に答える人がいない実行（`claude -p`）では、編集は拒否される想定です。別の方法で書き換えずに、必要な変更と理由を報告して止めます。
+- 確認に答える人がいない実行（`claude -p`）では、編集は拒否されます。別の方法で書き換えずに、必要な変更と理由を報告して止めます。
 - ルールのパスは Claude Code を起動したディレクトリが基準です。リポジトリのルートで起動してください。
+- `ui/package.json` の `flows` と `.github/workflows/ci.yml` の flows の手順も、変えればゲートを緩められますが、確認の対象にしていません。ルールはファイル単位でしか書けず、依存や CI のほかの変更まで止まるためです。この 2 か所の変更は PR の差分で見ます。
 - `Edit` のルールは Write も含む編集ツール全体に効きますが、スクリプトなどシェル経由の書き換えは防ぎきれません。守りの本体は CI での実行と、flows を変えた PR のレビューです。
 
 ### UI の細かい不統一の検査（audit）

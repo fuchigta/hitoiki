@@ -3,6 +3,7 @@
   "permissions": {
     "ask": [
       "Edit(/ui/scripts/flows/**)",
+      "Edit(/ui/scripts/flows.mjs)",
       "Edit(/ui/scripts/lib/harness.mjs)",
       "Edit(/ui/scripts/lib/flow.mjs)"
     ]
