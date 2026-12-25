@@ -92,6 +92,16 @@ pnpm run flows --flow tasks   # 1 本だけ実行
 
 シナリオは画面ごとに 1 ファイルで、`{ name, scenario, screen, run({ page }) }` を default export します。要素は `getByRole` と accessible name で選び（スタイルのクラス名に頼らない）、結果は `window.__mock.state`（`scripts/lib/flow.mjs` の `mockState`）か画面で確かめます。画面の構成を変えて壊れたら、該当の 1 ファイルだけを直します。Vite の起動やブラウザの起動などの共通部分は `ui/scripts/lib/harness.mjs` にあり、`pnpm run shots` と共有しています。
 
+CI（`.github/workflows/ci.yml` の Windows ジョブ）でも PR と push のたびに全部を実行し、1 本でも失敗すれば CI が落ちます。失敗時の画面は成果物 `ui-flows-failures` に残ります。再試行はしません。たまに落ちるシナリオは、再実行で通さずにバグとして直します。
+
+シナリオは利用者の操作の流れの契約なので、`.claude/settings.json` の `permissions.ask` で、Claude Code が `ui/scripts/flows/`、実行役の `ui/scripts/flows.mjs`、共通部品（`ui/scripts/lib/harness.mjs`・`ui/scripts/lib/flow.mjs`）を編集する前に確認を挟みます。
+
+- 確認が出たら、変更の中身を見て決めます。画面構成の変更に合わせた追随修正（ボタンの名前や手順の変更）なら承認します。期待値を緩める変更やシナリオの削除は、理由を PR に書いて確認を待ちます。
+- 確認に答える人がいない実行（`claude -p`）では、編集は拒否されます。別の方法で書き換えずに、必要な変更と理由を報告して止めます。
+- ルールのパスは Claude Code を起動したディレクトリが基準です。リポジトリのルートで起動してください。
+- `ui/package.json` の `flows` と `.github/workflows/ci.yml` の flows の手順も、変えればゲートを緩められますが、確認の対象にしていません。ルールはファイル単位でしか書けず、依存や CI のほかの変更まで止まるためです。この 2 か所の変更は PR の差分で見ます。
+- `Edit` のルールは Write も含む編集ツール全体に効きますが、スクリプトなどシェル経由の書き換えは防ぎきれません。守りの本体は CI での実行と、flows を変えた PR のレビューです。
+
 ### UI の細かい不統一の検査（audit）
 
 ```powershell
@@ -139,7 +149,7 @@ cargo fmt --all
 cargo deny check
 ```
 
-CI（`.github/workflows/ci.yml`）では、fmt・clippy・test（Windows）、`cargo deny check`（licenses / bans / sources と advisories の 2 ジョブ）、spotter の検査を実行します。advisories は RustSec の DB を実行時に取得するので、コードを変えていなくても新しい指摘で落ちることがあります。依存の更新で直すか、直せないものは `deny.toml` の `[advisories] ignore` に理由を書いて受け入れます。UI は pnpm（`pnpm/action-setup` で `ui/package.json` の `packageManager` と同じ版を入れる）で `pnpm install --frozen-lockfile` / `pnpm run build` / `pnpm test` を通します。
+CI（`.github/workflows/ci.yml`）では、fmt・clippy・test（Windows）、`cargo deny check`（licenses / bans / sources と advisories の 2 ジョブ）、spotter の検査を実行します。advisories は RustSec の DB を実行時に取得するので、コードを変えていなくても新しい指摘で落ちることがあります。依存の更新で直すか、直せないものは `deny.toml` の `[advisories] ignore` に理由を書いて受け入れます。UI は pnpm（`pnpm/action-setup` で `ui/package.json` の `packageManager` と同じ版を入れる）で `pnpm install --frozen-lockfile` / `pnpm run build` / `pnpm test` / `pnpm run flows`（前述の操作シナリオ）を通します。
 
 依存クレートは MIT / Apache-2.0 / BSD などの permissive ライセンスのみです。新規クレートには `publish = false` を付けます（spotter の `publish-false` 検査で確かめます）。現在時刻は `Clock`（`crates/hitoiki-core/src/clock.rs`）経由で取得します。`chrono::Utc::now` / `chrono::Local::now` / `std::time::SystemTime::now` の直接呼び出しは `clippy.toml` で禁止しており、clippy で落ちます。依存は `[workspace.dependencies]` に追加して `xxx.workspace = true` で参照します。
 
