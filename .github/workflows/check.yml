@@ -6,6 +6,10 @@ on:
       - main
   pull_request:
 
+# checkout と複雑度の検査だけで、リポジトリへの書き込み操作が無いため read で足りる
+permissions:
+  contents: read
+
 jobs:
   complexity:
     runs-on: ubuntu-latest
