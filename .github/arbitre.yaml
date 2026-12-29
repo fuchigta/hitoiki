@@ -1,0 +1,61 @@
+# arbitre（https://github.com/jdx/arbitre、GitHub Actions の lint）の設定。
+# 版は mise.toml / mise.lock、CI は .github/workflows/arbitre.yml。
+#
+# 指摘を受け入れるときは、理由を付けて ignores に足す。baseline は使わない: baseline は指摘された行の
+# 内容で照合するので、Dependabot が uses: のタグを上げるたびに既存の指摘が新しい指摘に戻り、更新 PR が
+# 落ちる。ignores の uses はタグを書かなければ版に依存しない。
+profile: default
+
+rules:
+  # uses: はタグ参照のまま受け入れる（SHA ピン留めするかは未決定）。ref の無い uses: は別の規則が落とす。
+  # ピン留めを決めたら "*" を hash-pin にする（この設定を消しても同じ）。
+  unpinned-uses:
+    policies:
+      "*": ref-pin
+  # 何も抑えていない ignores を落とす。直した指摘の受け入れが残らないようにするラチェット。
+  unused-ignore: error
+
+ignores:
+  # --- release.yml。タグの push でしか動かず PR では確かめられないので、試行導入では変えない ---
+  - rule: missing-timeout
+    file: .github/workflows/release.yml
+    job: release
+    reason: リリースの経路を PR で確かめられないため、変更は別に行う
+  - rule: concurrency-limits
+    file: .github/workflows/release.yml
+    reason: タグごとに 1 回だけ動く。リリースを途中で取り消したり待たせたりしない
+  - rule: excessive-permissions
+    file: .github/workflows/release.yml
+    reason: ジョブが 1 つだけで、そのジョブが GitHub Release の作成に contents write を使う
+  - rule: cache-poisoning
+    file: .github/workflows/release.yml
+    uses: Swatinem/rust-cache
+    reason: キャッシュをやめるとリリースのビルド時間が変わるため、判断を分ける
+  - rule: cache-poisoning
+    file: .github/workflows/release.yml
+    uses: actions/setup-node
+    reason: キャッシュをやめるとリリースのビルド時間が変わるため、判断を分ける
+  - rule: template-injection
+    file: .github/workflows/release.yml
+    step: Check version
+    reason: github.ref_name は v* のタグ名で、タグを push できるのは書き込み権限を持つ人だけ
+  - rule: template-injection
+    file: .github/workflows/release.yml
+    step: Extract release notes from CHANGELOG
+    reason: github.ref_name は v* のタグ名で、タグを push できるのは書き込み権限を持つ人だけ
+  - rule: template-injection
+    file: .github/workflows/release.yml
+    step: Package artifacts
+    reason: github.ref_name は v* のタグ名で、タグを push できるのは書き込み権限を持つ人だけ
+  - rule: superfluous-actions
+    file: .github/workflows/release.yml
+    uses: softprops/action-gh-release
+    reason: gh release への置き換えはリリース手順の変更になる
+
+  # --- release.yml 以外 ---
+  - rule: duplicate-triggers
+    file: .github/workflows/ci.yml
+    reason: push を main に絞ると、PR の無いブランチで CI が動かなくなる
+  - rule: dependabot-cooldown
+    file: .github/dependabot.yml
+    reason: 更新を何日待つかは Dependabot の運用の判断で、既定の 3 日の待機は効いている
