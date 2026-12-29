@@ -1,0 +1,49 @@
+name: arbitre
+
+# GitHub Actions の lint（https://github.com/jdx/arbitre）。ワークフローと dependabot.yml の誤り・
+# セキュリティ・運用上の問題を、オフラインの検査だけで調べる。error の指摘が 1 件でもあれば落ちる。
+# プロファイル・規則の調整・受け入れた指摘と理由は .github/arbitre.yaml にある。
+#
+# - 版: arbitre と、run: の検査に使う shellcheck を mise.toml で固定し、mise.lock の sha256 で
+#   検証して入れる。mise 本体の版と sha256 は regomark.yml と揃える
+# - 公式の Action（jdx/arbitre）を使わない理由: Dependabot で追随できるが、ダウンロードした
+#   アーカイブを検証しない。mise.toml は Dependabot の対象外なので、版は手で上げる
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/**'
+      - 'mise.toml'
+      - 'mise.lock'
+  pull_request:
+    paths:
+      - '.github/**'
+      - 'mise.toml'
+      - 'mise.lock'
+
+permissions:
+  contents: read
+
+# group と cancel-in-progress の理由は check.yml のコメントを参照。
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  arbitre:
+    name: arbitre
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@v5.7.0
+        with:
+          version: 2026.11.15
+          sha256: e73c31d180fce11e0852f354f112b1b0d7412f666d725fe3fbb39d1dfb147676
+          install_args: github:jdx/arbitre aqua:koalaman/shellcheck
+
+      - name: Lint
+        run: arbitre --format github
