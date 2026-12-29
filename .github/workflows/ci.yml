@@ -23,6 +23,7 @@ jobs:
   test:
     name: fmt / clippy / test (windows)
     runs-on: windows-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
 
@@ -103,6 +104,7 @@ jobs:
   cargo-deny:
     name: cargo-deny (${{ matrix.checks }})
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -121,6 +123,7 @@ jobs:
   spotter:
     name: spotter check
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     env:
       # バージョンを上げるときは .spotter.yml の required_version と、sha256 も更新する
       # （https://github.com/fuchigta/spotter/releases の spotter-linux-amd64.sha256）。

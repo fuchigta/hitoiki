@@ -84,6 +84,7 @@ jobs:
   plan:
     name: mutants (plan)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     outputs:
       count: ${{ steps.list.outputs.count }}
       shards: ${{ steps.list.outputs.shards }}
@@ -128,6 +129,8 @@ jobs:
     needs: plan
     if: needs.plan.outputs.count != '0'
     runs-on: ubuntu-latest
+    # 固まったときの保険。過去の最大の差分（216 件）でも 1 シャード約 25 分の見積もりで、大きな差分を切らない余裕を持たせる。
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
@@ -183,6 +186,7 @@ jobs:
     needs: [plan, mutants]
     if: always()
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
 
