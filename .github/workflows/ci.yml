@@ -20,18 +20,21 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  test:
-    name: fmt / clippy / test (windows)
+  # Windows の検査は 3 ジョブ（ui / rust-lint / rust-test）に分けて並列に動かす。1 本に直列だと
+  # 約 265 秒かかっていた。セットアップは重複するが、壁時間は一番長い rust-test だけで決まる。
+  # - Rust の 2 ジョブも ui/dist を自分で作る。ui ジョブから artifact で受け取ると、ui ジョブの
+  #   完了待ちが直列に入り、作り直す（pnpm と Node の用意を含めて 35 秒前後）より遅くなる
+  # - rust-cache のキーには既定でジョブ ID が入るので、rust-lint と rust-test は別のキャッシュになる。
+  #   shared-key で 1 つにしない: 同じキーは先に保存した側しか残らず、clippy（check 用の .rmeta）と
+  #   test（リンクする .rlib）では要る成果物が違うため、負けた側の依存が毎回ビルドし直しになる
+  # - pnpm のキャッシュは 3 ジョブとも同じキー・同じ中身。pnpm-lock.yaml が変わった直後だけ保存が重なるが、
+  #   残るのはどれか 1 つで、保存できなかった側も失敗にはならない
+  ui:
+    name: UI (windows)
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
-
-      - uses: Swatinem/rust-cache@v2
 
       # pnpm の版は ui/package.json の packageManager と揃える（setup-node の cache: pnpm より前に置く）。
       - uses: pnpm/action-setup@v6
@@ -44,7 +47,6 @@ jobs:
           cache: pnpm
           cache-dependency-path: ui/pnpm-lock.yaml
 
-      # hitoiki-app は ui/dist を exe に埋め込むので、Rust のビルド前にフロントエンドを作る。
       - name: Install UI dependencies
         working-directory: ui
         run: pnpm install --frozen-lockfile
@@ -81,11 +83,75 @@ jobs:
         working-directory: crates/hitoiki-app
         run: ../../ui/node_modules/.bin/tauri --version
 
+  rust-lint:
+    name: fmt / clippy (windows)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      # pnpm の版は ui/package.json の packageManager と揃える（setup-node の cache: pnpm より前に置く）。
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.25.1
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+
+      # hitoiki-app は ui/dist を exe に埋め込むので、Rust のビルド前にフロントエンドを作る。
+      - name: Install UI dependencies
+        working-directory: ui
+        run: pnpm install --frozen-lockfile
+
+      - name: Build UI
+        working-directory: ui
+        run: pnpm run build
+
       - name: Check formatting
         run: cargo fmt --all -- --check
 
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
+
+  rust-test:
+    name: test (windows)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      # pnpm の版は ui/package.json の packageManager と揃える（setup-node の cache: pnpm より前に置く）。
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.25.1
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+
+      # hitoiki-app は ui/dist を exe に埋め込むので、Rust のビルド前にフロントエンドを作る。
+      - name: Install UI dependencies
+        working-directory: ui
+        run: pnpm install --frozen-lockfile
+
+      - name: Build UI
+        working-directory: ui
+        run: pnpm run build
 
       # reflect のテストが examples/echo_stdin を実行時に探すため、先に確実にビルドしておく。
       - name: Build test examples
